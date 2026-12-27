@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Campus Phishing Reporter{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <script defer src="{{ url_for('static', filename='app.js') }}"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="site-header"><div class="nav-wrap">
+  <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">✓</span><span>Campus<span class="brand-accent">Shield</span><small>PHISHING REPORTER</small></span></a>
+  <nav aria-label="Main navigation"><a href="{{ url_for('home') }}">Home</a><a href="{{ url_for('alerts') }}">Verified alerts</a><a href="{{ url_for('awareness') }}">Stay informed</a>{% if is_admin %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% else %}<a href="{{ url_for('login') }}">Admin</a>{% endif %}<a class="nav-button" href="{{ url_for('report') }}">Report a message ↗</a></nav>
+</div></header>
+<main>
+  {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap">{% for category, message in messages %}<div role="status" class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
+  {% block content %}{% endblock %}
+</main>
+<footer><div class="footer-inner"><div><strong>CampusShield</strong><p>Helping our campus recognise suspicious messages, together.</p></div><div><a href="{{ url_for('awareness') }}">Safety tips</a> · <a href="{{ url_for('alerts') }}">Alerts</a> · <a href="{{ url_for('login') }}">Admin</a></div></div><div class="footer-bottom">A student project for phishing awareness. If you are in immediate danger, contact your college or the relevant authorities.</div></footer>
+</body></html>
