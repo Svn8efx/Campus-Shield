@@ -92,15 +92,21 @@ The screenshots below were captured from a local copy using **invented example r
 
 <br>
 
+<a href="docs/screenshots/awareness.png"><img src="docs/screenshots/awareness.png" alt="CampusShield phishing awareness page" width="100%"></a>
+
+*4. The awareness page: common signs of phishing.*
+
+<br>
+
 <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="CampusShield admin dashboard showing example reports" width="100%"></a>
 
-*4. The admin dashboard: review reports and decide what to publish.*
+*5. The admin dashboard: review reports and decide what to publish.*
 
 <br>
 
 <a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Four phone-sized views of CampusShield: home, reporting, alerts and awareness" width="100%"></a>
 
-*5. CampusShield on a phone: home, reporting, alerts and awareness.*
+*6. CampusShield on a phone: home, reporting, alerts and awareness.*
 
 </div>
 
@@ -227,8 +233,7 @@ Campus-Shield/
 ├── docs/screenshots/         # Banner and example screenshots in this README
 ├── test_app.py               # Backend workflow tests
 ├── test_frontend.js          # JavaScript helper checks
-├── DEPLOYMENT.md             # Hosting setup notes
-└── PROJECT_GUIDE.md          # Project overview and demo flow
+└── DEPLOYMENT.md             # Hosting setup notes
 ```
 
 ---
