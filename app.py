@@ -2,6 +2,9 @@
 import hmac
 import os
 import secrets
+import ssl
+
+import certifi
 import time
 from datetime import datetime, timedelta, timezone
 from functools import wraps
@@ -69,7 +72,7 @@ def get_engine():
             _engine.dispose()
         if not (url.startswith('sqlite:///') or url.startswith('mysql+pymysql://')):
             raise RuntimeError('DATABASE_URL must use sqlite:/// or mysql+pymysql://')
-        _engine = create_engine(url, pool_pre_ping=True)
+        _engine = create_engine(url, pool_pre_ping=True, pool_size=1, max_overflow=0, connect_args={"ssl": ssl.create_default_context(cafile=certifi.where())} if url.startswith("mysql+pymysql://") else {})
         _engine_url = url
     return _engine
 

@@ -1,0 +1,8 @@
+[project]
+name = "campus-shield"
+version = "1.0.0"
+requires-python = ">=3.12"
+dependencies = ["Flask>=3.1,<4", "SQLAlchemy>=2,<3", "PyMySQL>=1.1,<2", "PyJWT>=2.9,<3", "certifi>=2024.0"]
+
+[tool.vercel.scripts]
+build = "python -m flask --app app init-db"

@@ -3,3 +3,4 @@ SQLAlchemy>=2.0,<3
 PyMySQL>=1.1,<2
 PyJWT>=2.9,<3
 gunicorn>=22,<24
+certifi>=2024.0

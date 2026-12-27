@@ -10,7 +10,8 @@
 <body>
 <header class="site-header"><div class="nav-wrap">
   <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">✓</span><span>Campus<span class="brand-accent">Shield</span><small>PHISHING REPORTER</small></span></a>
-  <nav aria-label="Main navigation"><a href="{{ url_for('home') }}">Home</a><a href="{{ url_for('alerts') }}">Verified alerts</a><a href="{{ url_for('awareness') }}">Stay informed</a>{% if is_admin %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% else %}<a href="{{ url_for('login') }}">Admin</a>{% endif %}<a class="nav-button" href="{{ url_for('report') }}">Report a message ↗</a></nav>
+  <button class="menu-toggle" type="button" aria-controls="primary-nav" aria-expanded="false" aria-label="Open navigation menu"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button>
+  <nav id="primary-nav" aria-label="Main navigation"><a href="{{ url_for('home') }}">Home</a><a href="{{ url_for('alerts') }}">Verified alerts</a><a href="{{ url_for('awareness') }}">Stay informed</a>{% if is_admin %}<a href="{{ url_for('dashboard') }}">Dashboard</a>{% else %}<a href="{{ url_for('login') }}">Admin</a>{% endif %}<a class="nav-button" href="{{ url_for('report') }}">Report a message ↗</a></nav>
 </div></header>
 <main>
   {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap">{% for category, message in messages %}<div role="status" class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}

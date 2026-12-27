@@ -7,6 +7,7 @@ const decision = { value: 'pending', addEventListener: (name, cb) => { listeners
 const warning = { required: false };
 const reviewForm = { querySelector: (selector) => selector.includes('select') ? decision : warning };
 global.document = {
+  documentElement: { classList: { add: () => {} } },
   addEventListener: (name, cb) => { if (name === 'DOMContentLoaded') cb(); },
   querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : null,
   querySelectorAll: () => [reviewForm],
