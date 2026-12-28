@@ -21,6 +21,16 @@ Deploy the repository root as a Python application. `pyproject.toml` declares th
 
 The files in `public/static/` are served as static assets by Vercel. Keep them identical to the matching files in `static/` when making changes. After deploying, test the home page, favicon, report submission, admin sign-in, review, public alerts and logout with invented sample data.
 
+The build runs `init-db`, which creates the new `login_rate_limits` and `report_rate_limits` tables without deleting existing tables or reports. The previous global `login_attempts` table is left untouched. The database user needs permission to create tables and indexes.
+
+## Request limits and IP addresses
+
+In `app.py`, `LOGIN_FAILURE_LIMIT` and `LOGIN_WINDOW_SECONDS` default to 30 failed logins per 900 seconds, while `REPORT_POST_LIMIT` and `REPORT_WINDOW_SECONDS` default to 5 report POSTs per 900 seconds. Change these `app.config` defaults and redeploy if your campus needs different values. A fixed window can allow bursts across its boundary. Visitors on the same Wi-Fi share an IP limit.
+
+The counters use an HMAC of the visitor IP with the existing `SECRET_KEY`; the new tables do not store raw IP addresses. Keep that key stable across instances. Rotating it starts new counter identities. Expired counter rows are deleted on later requests. On Vercel, where the platform overwrites `X-Vercel-Forwarded-For`, the app uses that header only when the server-side `VERCEL` environment marker equals `1`. Elsewhere it ignores forwarded IP headers and uses the direct connection address. A missing or invalid Vercel address falls back to the connection address, which can cause visitors to share a bucket. Do not run this configuration behind an untrusted direct-to-app proxy.
+
+The limit is a basic safeguard, not a distributed-attack defence. Several simultaneous login attempts can pass the check before their failures have been recorded. The report counter uses an atomic database upsert; request limits depend on the shared database being available.
+
 ## Admin setup
 
 From a trusted terminal that can reach the same database, install the dependencies, set `DATABASE_URL` privately and run:
@@ -37,4 +47,4 @@ Choose a username and password when prompted. Password characters are intentiona
 
 ## Before real use
 
-This is a student prototype. Use invented messages for demonstrations. Arrange a security and privacy review, retention policy, access control review, backups, institutional permission and abuse protection before collecting real reports. The login attempt limit is a basic shared fixed window and needs improvement for real campus use.
+This is a student prototype. Use invented messages for demonstrations. Arrange a security and privacy review, retention policy, access control review, backups, institutional permission and abuse protection before collecting real reports.

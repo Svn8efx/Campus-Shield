@@ -45,6 +45,7 @@ Students don't need an account to send a report. An admin reviews each submissio
 - **Review reports** and mark them as pending, fraudulent or genuine.
 - **Write a separate public warning** for a fraudulent report. The original message isn't automatically published.
 - **Filter reports** by their review status.
+- **Browse reports 20 at a time** while keeping the selected status filter.
 - **Remove a warning from public view** by changing its report back to pending or genuine.
 
 ---
@@ -268,6 +269,8 @@ The current live deployment was uploaded to Vercel directly, rather than connect
 
 ## 📝 Good to know
 
+- **Request limits:** each visitor can make up to 5 report submissions and 30 failed admin sign-ins per 15-minute fixed window. These defaults can be adjusted in `app.config` in `app.py`. Students sharing a public IP, such as a college Wi-Fi network, share a limit. The report form keeps its text when the limit is reached.
+- **How visitors are identified:** database counters use a keyed hash of the IP address, not the address itself. Vercel's forwarded IP is used only in the Vercel runtime; elsewhere the direct connection address is used. Expired counter rows are removed during later requests. Fixed windows and IP limits are basic protections and can be bypassed by distributed traffic; concurrent login requests may exceed the failure threshold briefly.
 - **An administrator makes the decision.** The app does not scan links or automatically classify messages.
 - **Reports are stored on the server.** They are visible to signed-in administrators, while only separately written warnings are shown publicly.
 - **A report is not proof by itself.** Admins should independently check information before publishing a warning.

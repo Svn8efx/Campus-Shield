@@ -1,20 +1,25 @@
 """Tests use a temporary real SQLite database, never the user's data."""
 import os
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from unittest.mock import patch
 
 _temp = tempfile.TemporaryDirectory()
 os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_posix()
 os.environ.pop('APP_ENV', None)
 from sqlalchemy import insert, select
 from werkzeug.security import generate_password_hash
-from app import app, get_engine, init_db, metadata, admins, reports
+from app import app, get_engine, init_db, metadata, admins, reports, login_rate_limits, report_rate_limits, rate_count
 
 
 class CampusReporterTest(unittest.TestCase):
     def setUp(self):
         app.config['TESTING'] = True
+        app.config.update(LOGIN_FAILURE_LIMIT=30, LOGIN_WINDOW_SECONDS=900,
+                          REPORT_POST_LIMIT=5, REPORT_WINDOW_SECONDS=900, DASHBOARD_PAGE_SIZE=20)
         metadata.drop_all(get_engine())
         init_db()
         with get_engine().begin() as connection:
@@ -42,6 +47,11 @@ class CampusReporterTest(unittest.TestCase):
             self.assertEqual(response.status_code, 200)
             response.close()
         self.assertEqual(self.client.get('/admin').status_code, 302)
+
+    def test_base_template_default_title(self):
+        from flask import render_template
+        with app.test_request_context('/'):
+            self.assertIn('<title>CampusShield</title>', render_template('base.html'))
 
     def test_missing_csrf_and_report_validation(self):
         self.assertEqual(self.client.post('/report', data={'source': 'SMS', 'message': 'hello'}).status_code, 400)
@@ -99,6 +109,110 @@ class CampusReporterTest(unittest.TestCase):
 
     def test_cache_disabled(self):
         self.assertIn('no-store', self.client.get('/').headers['Cache-Control'])
+
+    def test_failed_logins_are_limited_per_visitor(self):
+        app.config['LOGIN_FAILURE_LIMIT'] = 2
+        clock = (int(time.time()) // 900 + 1) * 900 + 100
+        with self.client.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        def login_from(ip, password):
+            return self.client.post('/admin/login', data={'csrf_token': 'test-token', 'username': 'admin', 'password': password}, environ_overrides={'REMOTE_ADDR': ip})
+        with patch('app.time.time', return_value=clock):
+            self.assertEqual(login_from('192.0.2.10', 'wrong').status_code, 200)
+            self.assertEqual(login_from('192.0.2.10', 'wrong').status_code, 200)
+            blocked = login_from('192.0.2.10', 'example-password')
+            self.assertEqual(blocked.status_code, 429)
+            self.assertIn('Retry-After', blocked.headers)
+            self.assertEqual(login_from('192.0.2.11', 'example-password').status_code, 302)
+        with get_engine().connect() as connection:
+            rows = connection.execute(select(login_rate_limits)).mappings().all()
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]['count'], 2)
+            self.assertNotIn('192.0.2.10', str(rows))
+        with patch('app.time.time', return_value=clock + 900):
+            with self.client.session_transaction() as sess:
+                sess['csrf_token'] = 'test-token'
+            self.assertEqual(login_from('192.0.2.10', 'example-password').status_code, 302)
+
+    def test_report_limit_keeps_all_fields_and_is_per_visitor(self):
+        clock = (int(time.time()) // 900 + 1) * 900 + 100
+        with self.client.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'source': 'SMS', 'message': 'My typed message',
+                'suspicious_link': 'example.invalid', 'details': 'Keep my details'}
+        with patch('app.time.time', return_value=clock):
+            for _ in range(5):
+                self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.20'}).status_code, 302)
+            response = self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.20'})
+            self.assertEqual(response.status_code, 429)
+            self.assertIn(b'My typed message', response.data)
+            self.assertIn(b'example.invalid', response.data)
+            self.assertIn(b'Keep my details', response.data)
+            self.assertIn(b'selected>SMS', response.data)
+            self.assertIn('Retry-After', response.headers)
+            self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.21'}).status_code, 302)
+        with get_engine().connect() as connection:
+            self.assertEqual(len(connection.execute(select(reports)).all()), 6)
+            self.assertNotIn('192.0.2.20', str(connection.execute(select(report_rate_limits)).all()))
+
+    def test_forwarded_header_is_only_used_on_vercel(self):
+        from app import visitor_hash
+        environ = {'REMOTE_ADDR': '192.0.2.5', 'HTTP_X_VERCEL_FORWARDED_FOR': '198.51.100.7'}
+        with patch.dict(os.environ, {'VERCEL': '0'}):
+            with app.test_request_context('/', environ_overrides=environ): local = visitor_hash()
+            with app.test_request_context('/', environ_overrides={'REMOTE_ADDR': '192.0.2.5', 'HTTP_X_VERCEL_FORWARDED_FOR': '203.0.113.8'}): self.assertEqual(local, visitor_hash())
+        with patch.dict(os.environ, {'VERCEL': '1'}):
+            with app.test_request_context('/', environ_overrides=environ): forwarded = visitor_hash()
+            with app.test_request_context('/', environ_overrides={'REMOTE_ADDR': '198.51.100.7'}): self.assertEqual(forwarded, visitor_hash())
+            with app.test_request_context('/', environ_overrides={'REMOTE_ADDR': '192.0.2.5', 'HTTP_X_VERCEL_FORWARDED_FOR': 'bad, spoof'}): self.assertEqual(local, visitor_hash())
+
+    def test_old_rate_limit_rows_are_deleted_without_touching_reports(self):
+        with get_engine().begin() as connection:
+            connection.execute(insert(reports).values(source='SMS', message='Preserve this report', suspicious_link='', details='', status='pending', alert_text='', created_at='2026-01-01'))
+        init_db()  # Re-running the deployment build must not erase existing reports.
+        with app.test_request_context('/', environ_overrides={'REMOTE_ADDR': '192.0.2.30'}):
+            with patch('app.time.time', return_value=900):
+                rate_count(login_rate_limits, 900, increment=True)
+                rate_count(report_rate_limits, 900, increment=True)
+            with patch('app.time.time', return_value=1800):
+                rate_count(login_rate_limits, 900, increment=True)
+                rate_count(report_rate_limits, 900, increment=True)
+        with get_engine().connect() as connection:
+            for table in (login_rate_limits, report_rate_limits):
+                self.assertEqual([row.bucket for row in connection.execute(select(table))], [2])
+            self.assertEqual(connection.execute(select(reports.c.message)).scalar_one(), 'Preserve this report')
+
+    def test_dashboard_paginates_and_preserves_filter(self):
+        with get_engine().begin() as connection:
+            connection.execute(insert(reports), [dict(source='SMS', message=f'Message {i}', suspicious_link='', details='', status='pending' if i < 25 else 'genuine', alert_text='', created_at='2026-01-01') for i in range(45)])
+        self.login()
+        first = self.client.get('/admin?status=pending').data
+        self.assertEqual(first.count(b'class="review-card"'), 20)
+        self.assertIn(b'Page 1 of 2', first)
+        self.assertIn(b'status=pending&amp;page=2', first)
+        second = self.client.get('/admin?status=pending&page=2').data
+        self.assertEqual(second.count(b'class="review-card"'), 5)
+        self.assertIn(b'Page 2 of 2', second)
+        self.assertIn(b'name="filter" value="pending"', second)
+        self.assertIn(b'name="page" value="2"', second)
+        self.assertIn(b'Page 3 of 3', self.client.get('/admin?page=999').data)
+        self.assertIn(b'Page 1 of 3', self.client.get('/admin?page=bad').data)
+        self.assertEqual(self.client.get('/admin?status=genuine').data.count(b'class="review-card"'), 20)
+        result = self.post_form('/admin/report/1', {'status': 'pending', 'filter': 'pending', 'page': '2'})
+        self.assertIn(b'status=pending', result.request.query_string)
+        self.assertIn(b'page=2', result.request.query_string)
+
+    def test_report_rejects_missing_csrf_even_when_limited(self):
+        app.config['REPORT_POST_LIMIT'] = 0
+        self.assertEqual(self.client.post('/report', data={'message': 'hello'}).status_code, 400)
+
+    def test_report_counter_does_not_lose_concurrent_increments(self):
+        def record(_):
+            with app.test_request_context('/', environ_overrides={'REMOTE_ADDR': '192.0.2.88'}):
+                return rate_count(report_rate_limits, 900, increment=True)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            counts = list(pool.map(record, range(20)))
+        self.assertEqual(sorted(counts), list(range(1, 21)))
 
     def test_admin_creation_and_password_reset(self):
         result = app.test_cli_runner().invoke(args=['create-admin'], input='teacher\npassword-is-12-plus\n')

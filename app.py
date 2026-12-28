@@ -1,5 +1,6 @@
 """CampusShield: Flask, SQLite/MySQL, and JWT admin authentication."""
 import hmac
+import ipaddress
 import os
 import secrets
 import ssl
@@ -13,7 +14,8 @@ from pathlib import Path
 import jwt
 from flask import Flask, abort, flash, g, make_response, redirect, render_template, request, session, url_for
 from sqlalchemy import Column, Integer, MetaData, String, Table, Text, create_engine, delete, func, insert, select, update
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -34,6 +36,11 @@ app.config.update(
     SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=production,
     MAX_CONTENT_LENGTH=32 * 1024,
+    LOGIN_FAILURE_LIMIT=30,
+    LOGIN_WINDOW_SECONDS=900,
+    REPORT_POST_LIMIT=5,
+    REPORT_WINDOW_SECONDS=900,
+    DASHBOARD_PAGE_SIZE=20,
 )
 
 metadata = MetaData()
@@ -57,6 +64,15 @@ auth_sessions = Table('auth_sessions', metadata,
     Column('expires_at', Integer, nullable=False, index=True))
 login_attempts = Table('login_attempts', metadata,
     Column('bucket', Integer, primary_key=True),
+    Column('count', Integer, nullable=False))
+# The old global table is left intact so existing data is never deleted.
+login_rate_limits = Table('login_rate_limits', metadata,
+    Column('visitor_hash', String(64), primary_key=True),
+    Column('bucket', Integer, primary_key=True, index=True),
+    Column('count', Integer, nullable=False))
+report_rate_limits = Table('report_rate_limits', metadata,
+    Column('visitor_hash', String(64), primary_key=True),
+    Column('bucket', Integer, primary_key=True, index=True),
     Column('count', Integer, nullable=False))
 
 _engine = None
@@ -83,6 +99,47 @@ def init_db():
 
 def public_time():
     return datetime.now(timezone.utc).strftime('%Y-%m-%d %H:%M:%S UTC')
+
+
+def visitor_hash():
+    """Use Vercel's overwritten header only within its hosted runtime."""
+    candidate = request.headers.get('X-Vercel-Forwarded-For', '') if os.environ.get('VERCEL') == '1' else ''
+    try:
+        address = str(ipaddress.ip_address(candidate.strip()))
+    except ValueError:
+        try:
+            address = str(ipaddress.ip_address(request.remote_addr or ''))
+        except ValueError:
+            address = 'unknown'
+    return hmac.digest(app.config['SECRET_KEY'].encode(), address.encode(), 'sha256').hex()
+
+
+def rate_count(table, seconds, increment=False):
+    """Count a visitor in a fixed window, using an atomic database upsert."""
+    bucket = int(time.time()) // seconds
+    key = visitor_hash()
+    engine = get_engine()
+    with engine.begin() as connection:
+        connection.execute(delete(table).where(table.c.bucket < bucket))
+    # Commit cleanup first so an expired-bucket range lock is not held while
+    # another request inserts or updates its current bucket (notably on MySQL).
+    with engine.begin() as connection:
+        if increment:
+            if engine.dialect.name == 'sqlite':
+                statement = sqlite_insert(table).values(visitor_hash=key, bucket=bucket, count=1)
+                statement = statement.on_conflict_do_update(index_elements=['visitor_hash', 'bucket'], set_={'count': table.c.count + 1})
+            else:
+                statement = mysql_insert(table).values(visitor_hash=key, bucket=bucket, count=1)
+                statement = statement.on_duplicate_key_update(count=table.c.count + 1)
+            connection.execute(statement)
+        count = connection.execute(select(table.c.count).where(table.c.visitor_hash == key, table.c.bucket == bucket)).scalar_one_or_none()
+    return count or 0
+
+
+def rate_limited_response(template, seconds, **context):
+    response = make_response(render_template(template, **context), 429)
+    response.headers['Retry-After'] = str(seconds - int(time.time()) % seconds)
+    return response
 
 
 @app.before_request
@@ -151,6 +208,10 @@ def home():
 @app.route('/report', methods=['GET', 'POST'])
 def report():
     if request.method == 'POST':
+        window = app.config['REPORT_WINDOW_SECONDS']
+        if rate_count(report_rate_limits, window, increment=True) > app.config['REPORT_POST_LIMIT']:
+            flash('You have sent several reports recently. Please wait a little and try again; your text is still here.', 'error')
+            return rate_limited_response('report.html', window, form=request.form)
         source = request.form.get('source', '').strip()
         message = request.form.get('message', '').strip()
         link = request.form.get('suspicious_link', '').strip()
@@ -178,33 +239,15 @@ def awareness():
     return render_template('awareness.html')
 
 
-def record_login_attempt():
-    """A simple shared global limit; not a substitute for a production WAF."""
-    bucket = int(time.time()) // 900
-    engine = get_engine()
-    # Updating first and inserting second handles SQLite and MySQL without dialect-specific SQL.
-    with engine.begin() as connection:
-        connection.execute(delete(login_attempts).where(login_attempts.c.bucket < bucket - 1))
-        result = connection.execute(update(login_attempts).where(login_attempts.c.bucket == bucket).values(count=login_attempts.c.count + 1))
-    if not result.rowcount:
-        try:
-            with engine.begin() as connection:
-                connection.execute(insert(login_attempts).values(bucket=bucket, count=1))
-        except IntegrityError:
-            with engine.begin() as connection:
-                connection.execute(update(login_attempts).where(login_attempts.c.bucket == bucket).values(count=login_attempts.c.count + 1))
-    with engine.connect() as connection:
-        return connection.execute(select(login_attempts.c.count).where(login_attempts.c.bucket == bucket)).scalar_one()
-
-
 @app.route('/admin/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip()
         password = request.form.get('password', '')
-        if record_login_attempt() > 30:
+        window = app.config['LOGIN_WINDOW_SECONDS']
+        if rate_count(login_rate_limits, window) >= app.config['LOGIN_FAILURE_LIMIT']:
             flash('Too many login attempts. Please try again later.', 'error')
-            return render_template('login.html'), 429
+            return rate_limited_response('login.html', window)
         with get_engine().connect() as connection:
             admin = connection.execute(select(admins).where(admins.c.username == username)).mappings().first() if len(username) <= 100 else None
         if admin and len(password) <= 1024 and check_password_hash(admin['password_hash'], password):
@@ -220,6 +263,7 @@ def login():
             response = make_response(redirect(url_for('dashboard')))
             response.set_cookie('admin_token', token, max_age=7200, httponly=True, secure=production, samesite='Lax')
             return response
+        rate_count(login_rate_limits, window, increment=True)
         flash('Incorrect username or password.', 'error')
     return render_template('login.html')
 
@@ -245,15 +289,24 @@ def logout():
 @admin_required
 def dashboard():
     status = request.args.get('status', 'all')
-    query = select(reports).order_by(reports.c.id.desc())
     if status in ('pending', 'fraudulent', 'genuine'):
-        query = query.where(reports.c.status == status)
+        condition = reports.c.status == status
     else:
         status = 'all'
+        condition = True
+    try:
+        page = max(1, int(request.args.get('page', '1')))
+    except ValueError:
+        page = 1
+    per_page = app.config['DASHBOARD_PAGE_SIZE']
     with get_engine().connect() as connection:
-        all_reports = connection.execute(query).mappings().all()
         counts = {row.status: row.total for row in connection.execute(select(reports.c.status, func.count().label('total')).group_by(reports.c.status))}
-    return render_template('dashboard.html', reports=all_reports, counts=counts, selected=status)
+        total = connection.execute(select(func.count()).select_from(reports).where(condition)).scalar_one()
+        pages = max(1, (total + per_page - 1) // per_page)
+        page = min(page, pages)
+        query = select(reports).where(condition).order_by(reports.c.id.desc()).limit(per_page).offset((page - 1) * per_page)
+        page_reports = connection.execute(query).mappings().all()
+    return render_template('dashboard.html', reports=page_reports, counts=counts, selected=status, page=page, pages=pages)
 
 
 @app.route('/admin/report/<int:report_id>', methods=['POST'])
@@ -261,11 +314,15 @@ def dashboard():
 def review(report_id):
     status = request.form.get('status', '')
     alert_text = request.form.get('alert_text', '').strip()
+    selected = request.form.get('filter', 'all')
+    selected = selected if selected in ('all', 'pending', 'fraudulent', 'genuine') else 'all'
+    page = request.form.get('page', '1')
+    destination = url_for('dashboard', status=selected, page=page)
     if status not in ('pending', 'fraudulent', 'genuine') or len(alert_text) > 1000:
         abort(400)
     if status == 'fraudulent' and not alert_text:
         flash('Write a public warning before marking a report fraudulent. Do not include personal information or clickable links.', 'error')
-        return redirect(url_for('dashboard'))
+        return redirect(destination)
     if status != 'fraudulent':
         alert_text = ''
     with get_engine().begin() as connection:
@@ -273,7 +330,7 @@ def review(report_id):
     if not result.rowcount:
         abort(404)
     flash('Report updated.', 'success')
-    return redirect(url_for('dashboard'))
+    return redirect(destination)
 
 
 @app.cli.command('init-db')
