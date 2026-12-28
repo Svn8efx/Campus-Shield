@@ -25,7 +25,7 @@ A fake scholarship offer. An urgent fee request. A message claiming to have your
 
 **CampusShield** is a student project that gives a college community one place to report suspicious messages, read warnings reviewed by an administrator, and learn the common signs of phishing.
 
-Students don't need an account to send a report. An admin reviews each submission; the website **does not automatically decide** whether a message is a scam.
+Anyone can read verified alerts. To send a report, create a student account and sign in. An admin reviews each submission; the website **does not automatically decide** whether a message is a scam.
 
 ---
 
@@ -33,6 +33,7 @@ Students don't need an account to send a report. An admin reviews each submissio
 
 ### For students
 
+- **Create an account and sign in:** choose a username and password before submitting a report. Passwords are stored as server-side hashes.
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
 - **Read verified alerts:** see the warnings an administrator has chosen to publish.
@@ -61,7 +62,7 @@ flowchart LR
     D --> F["Admin publishes warning"]
 ```
 
-1. A student submits a suspicious message and its source.
+1. A student creates an account, signs in, and submits a suspicious message and its source.
 2. The report is stored in the database as **pending**.
 3. An admin reviews the message and selects a status.
 4. For a fraudulent report, the admin writes a separate warning for the alerts page.
@@ -71,7 +72,7 @@ flowchart LR
 
 ## 📸 Preview
 
-The screenshots below were captured from a local copy using **invented example reports**. They do not contain real student submissions.
+The screenshots below were captured from an earlier local version using **invented example reports**. They do not contain real student submissions; the current site asks students to sign in before reporting.
 
 <div align="center">
 
@@ -83,7 +84,7 @@ The screenshots below were captured from a local copy using **invented example r
 
 <a href="docs/screenshots/report.png"><img src="docs/screenshots/report.png" alt="CampusShield suspicious message reporting form" width="100%"></a>
 
-*2. The report form: students can describe a suspicious message without creating an account.*
+*2. The report form: signed-in students can describe a suspicious message.*
 
 <br>
 
@@ -115,7 +116,7 @@ The screenshots below were captured from a local copy using **invented example r
 
 ## 🚀 Try the live site
 
-Open [**CampusShield ↗**](https://project-mcy66.vercel.app/) on your phone or computer. You can browse the site and submit a report without signing up.
+Open [**CampusShield ↗**](https://project-mcy66.vercel.app/) on your phone or computer. You can browse the site without signing up; create a student account to submit a report.
 
 **Please use an invented example when testing.** Don't send passwords, OTPs, bank details or someone else's private information through the form.
 
@@ -131,6 +132,8 @@ The admin dashboard is for the project owner. No live admin password is publishe
 | **Report a message** | [Open the report form ↗](https://project-mcy66.vercel.app/report) |
 | **Verified alerts** | [See campus alerts ↗](https://project-mcy66.vercel.app/alerts) |
 | **Phishing awareness** | [Learn the signs ↗](https://project-mcy66.vercel.app/awareness) |
+| **Student sign in** | [Sign in ↗](https://project-mcy66.vercel.app/student/login) |
+| **Student sign up** | [Create an account ↗](https://project-mcy66.vercel.app/student/signup) |
 | **Admin sign-in** | [Open admin login ↗](https://project-mcy66.vercel.app/admin/login) |
 | **GitHub repository** | [Svn8efx/Campus-Shield ↗](https://github.com/Svn8efx/Campus-Shield) |
 
@@ -145,6 +148,7 @@ The Flask backend runs with the website on Vercel, and the live app uses Filess 
 - **Easier report review:** the dashboard loads 20 reports per page and keeps the selected status filter when moving between pages.
 - **More private counters:** the database stores a keyed hash of the visitor's IP instead of the raw address, and expired counter rows are removed during later requests.
 - **Small details:** the default browser tab title is CampusShield, and the existing CSRF protection remains in place.
+- **Student accounts:** reports require student sign-in, while alerts stay public. Passwords use Werkzeug's server-side password hashing.
 
 These are basic protections; people on the same Wi-Fi may share a limit. See **Good to know** below for their limits and configuration.
 
@@ -254,6 +258,8 @@ Campus-Shield/
 │   ├── alerts.html           # Published warnings
 │   ├── awareness.html        # Phishing safety tips
 │   ├── login.html            # Admin login
+│   ├── student_login.html    # Student sign-in
+│   ├── student_signup.html   # Student registration
 │   └── dashboard.html        # Admin report review
 ├── public/static/            # CSS, JavaScript and favicon for Flask and Vercel
 ├── docs/screenshots/         # Banner and example screenshots in this README
@@ -294,6 +300,7 @@ The existing Vercel project is connected to this GitHub repository, with `main` 
 
 ## 📝 Good to know
 
+- **Student accounts:** registration is open and does not verify college membership. There is no password-reset flow yet; a lost password cannot be recovered through the site. Student logins are required to report, but reports are not linked to student identities in the database.
 - **Request limits:** each visitor can make up to 5 report POST requests and 30 failed admin sign-ins per 15-minute fixed window. Invalid report submissions also count after CSRF validation. These defaults can be adjusted in `app.config` in `app.py`. Students sharing a public IP, such as a college Wi-Fi network, share a limit. The report form keeps its text when the limit is reached.
 - **How visitors are identified:** database counters use a keyed hash of the IP address, not the address itself. Vercel's forwarded IP is used only in the Vercel runtime; elsewhere the direct connection address is used. Expired counter rows are removed during later requests. Fixed windows and IP limits are basic protections and can be bypassed by distributed traffic; concurrent login requests may exceed the failure threshold briefly.
 - **An administrator makes the decision.** The app does not scan links or automatically classify messages.

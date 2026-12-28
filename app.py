@@ -2,6 +2,7 @@
 import hmac
 import ipaddress
 import os
+import re
 import secrets
 import ssl
 
@@ -16,6 +17,7 @@ from flask import Flask, abort, flash, g, make_response, redirect, render_templa
 from sqlalchemy import Column, Integer, MetaData, String, Table, Text, create_engine, delete, func, insert, select, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -41,6 +43,9 @@ app.config.update(
     REPORT_POST_LIMIT=5,
     REPORT_WINDOW_SECONDS=900,
     DASHBOARD_PAGE_SIZE=20,
+    STUDENT_LOGIN_FAILURE_LIMIT=10,
+    STUDENT_SIGNUP_LIMIT=5,
+    STUDENT_AUTH_WINDOW_SECONDS=900,
 )
 
 metadata = MetaData()
@@ -62,6 +67,22 @@ auth_sessions = Table('auth_sessions', metadata,
     Column('id', String(64), primary_key=True),
     Column('admin_id', Integer, nullable=False, index=True),
     Column('expires_at', Integer, nullable=False, index=True))
+students = Table('students', metadata,
+    Column('id', Integer, primary_key=True),
+    Column('username', String(32), unique=True, nullable=False),
+    Column('password_hash', String(255), nullable=False))
+student_sessions = Table('student_sessions', metadata,
+    Column('id', String(64), primary_key=True),
+    Column('student_id', Integer, nullable=False, index=True),
+    Column('expires_at', Integer, nullable=False, index=True))
+student_login_rate_limits = Table('student_login_rate_limits', metadata,
+    Column('visitor_hash', String(64), primary_key=True),
+    Column('bucket', Integer, primary_key=True, index=True),
+    Column('count', Integer, nullable=False))
+student_signup_rate_limits = Table('student_signup_rate_limits', metadata,
+    Column('visitor_hash', String(64), primary_key=True),
+    Column('bucket', Integer, primary_key=True, index=True),
+    Column('count', Integer, nullable=False))
 login_rate_limits = Table('login_rate_limits', metadata,
     Column('visitor_hash', String(64), primary_key=True),
     Column('bucket', Integer, primary_key=True, index=True),
@@ -167,11 +188,37 @@ def current_admin():
     return g.admin
 
 
+def current_student():
+    if 'student' in g:
+        return g.student
+    g.student = None
+    token = session.get('student_session_id')
+    if not isinstance(token, str) or not token or len(token) > 64:
+        return None
+    query = select(students.c.id, students.c.username).join(
+        student_sessions, students.c.id == student_sessions.c.student_id
+    ).where(student_sessions.c.id == token, student_sessions.c.expires_at > int(time.time()))
+    with get_engine().connect() as connection:
+        g.student = connection.execute(query).mappings().first()
+    return g.student
+
+
+def student_required(view):
+    @wraps(view)
+    def wrapped(*args, **kwargs):
+        if not current_student():
+            flash('Please sign in as a student before submitting a report.', 'error')
+            return redirect(url_for('student_login'))
+        return view(*args, **kwargs)
+    return wrapped
+
+
 @app.context_processor
 def template_helpers():
     if 'csrf_token' not in session:
         session['csrf_token'] = secrets.token_urlsafe(32)
-    return {'csrf_token': session['csrf_token'], 'is_admin': current_admin() is not None}
+    return {'csrf_token': session['csrf_token'], 'is_admin': current_admin() is not None,
+            'student': current_student()}
 
 
 def admin_required(view):
@@ -202,6 +249,7 @@ def home():
 
 
 @app.route('/report', methods=['GET', 'POST'])
+@student_required
 def report():
     if request.method == 'POST':
         window = app.config['REPORT_WINDOW_SECONDS']
@@ -235,6 +283,77 @@ def awareness():
     return render_template('awareness.html')
 
 
+@app.route('/student/signup', methods=['GET', 'POST'])
+def student_signup():
+    if request.method == 'POST':
+        window = app.config['STUDENT_AUTH_WINDOW_SECONDS']
+        if rate_count(student_signup_rate_limits, window, increment=True) > app.config['STUDENT_SIGNUP_LIMIT']:
+            flash('Too many sign-up attempts. Please wait a little and try again.', 'error')
+            return rate_limited_response('student_signup.html', window, username=request.form.get('username', ''))
+        username = request.form.get('username', '').strip().lower()
+        password = request.form.get('password', '')
+        confirmation = request.form.get('confirm_password', '')
+        if not re.fullmatch(r'[a-z0-9_]{3,32}', username):
+            flash('Use 3–32 letters, numbers or underscores for your username.', 'error')
+        elif len(password) < 12 or len(password) > 256 or not password.strip():
+            flash('Choose a password between 12 and 256 characters.', 'error')
+        elif password != confirmation:
+            flash('Your passwords do not match. Please try again.', 'error')
+        else:
+            password_hash = generate_password_hash(password)
+            try:
+                with get_engine().begin() as connection:
+                    connection.execute(insert(students).values(username=username, password_hash=password_hash))
+            except IntegrityError:
+                flash('That username is already taken. Please choose another.', 'error')
+            else:
+                flash('Your account is ready. Sign in to submit a report.', 'success')
+                return redirect(url_for('student_login'))
+        return render_template('student_signup.html', username=username), 400
+    return render_template('student_signup.html', username='')
+
+
+@app.route('/student/login', methods=['GET', 'POST'])
+def student_login():
+    if request.method == 'POST':
+        username = request.form.get('username', '').strip().lower()
+        password = request.form.get('password', '')
+        window = app.config['STUDENT_AUTH_WINDOW_SECONDS']
+        if rate_count(student_login_rate_limits, window) >= app.config['STUDENT_LOGIN_FAILURE_LIMIT']:
+            flash('Too many sign-in attempts. Please wait a little and try again.', 'error')
+            return rate_limited_response('student_login.html', window, username=username)
+        with get_engine().connect() as connection:
+            student = connection.execute(select(students).where(students.c.username == username)).mappings().first() if len(username) <= 32 else None
+        if student and len(password) <= 256 and check_password_hash(student['password_hash'], password):
+            token = secrets.token_urlsafe(32)
+            old_token = session.get('student_session_id')
+            now = int(time.time())
+            with get_engine().begin() as connection:
+                connection.execute(delete(student_sessions).where(student_sessions.c.expires_at <= now))
+                if isinstance(old_token, str) and len(old_token) <= 64:
+                    connection.execute(delete(student_sessions).where(student_sessions.c.id == old_token))
+                connection.execute(insert(student_sessions).values(id=token, student_id=student['id'], expires_at=now + 7200))
+            session['student_session_id'] = token
+            session.pop('csrf_token', None)
+            flash('Welcome back! You can now submit a report.', 'success')
+            return redirect(url_for('report'))
+        rate_count(student_login_rate_limits, window, increment=True)
+        flash('Incorrect username or password.', 'error')
+        return render_template('student_login.html', username=username), 401
+    return render_template('student_login.html', username='')
+
+
+@app.route('/student/logout', methods=['POST'])
+def student_logout():
+    token = session.pop('student_session_id', None)
+    if isinstance(token, str) and len(token) <= 64:
+        with get_engine().begin() as connection:
+            connection.execute(delete(student_sessions).where(student_sessions.c.id == token))
+    session.pop('csrf_token', None)
+    flash('You have signed out.', 'success')
+    return redirect(url_for('home'))
+
+
 @app.route('/admin/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -254,7 +373,10 @@ def login():
                 connection.execute(delete(auth_sessions).where(auth_sessions.c.expires_at <= int(time.time())))
                 connection.execute(insert(auth_sessions).values(id=token_id, admin_id=admin['id'], expires_at=int(expires.timestamp())))
             token = jwt.encode({'sub': str(admin['id']), 'iat': now, 'exp': expires, 'jti': token_id}, app.config['JWT_SECRET_KEY'], algorithm='HS256')
+            student_token = session.get('student_session_id')
             session.clear()
+            if student_token:
+                session['student_session_id'] = student_token
             flash('Welcome to the admin dashboard.', 'success')
             response = make_response(redirect(url_for('dashboard')))
             response.set_cookie('admin_token', token, max_age=7200, httponly=True, secure=production, samesite='Lax')
@@ -274,7 +396,10 @@ def logout():
             connection.execute(delete(auth_sessions).where(auth_sessions.c.id == claims['jti']))
     except (jwt.InvalidTokenError, KeyError):
         pass
+    student_token = session.get('student_session_id')
     session.clear()
+    if student_token:
+        session['student_session_id'] = student_token
     flash('You have been logged out.', 'success')
     response = make_response(redirect(url_for('home')))
     response.delete_cookie('admin_token', secure=production, httponly=True, samesite='Lax')

@@ -12,19 +12,24 @@ os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_po
 os.environ.pop('APP_ENV', None)
 from sqlalchemy import insert, select, text
 from werkzeug.security import generate_password_hash
-from app import app, get_engine, init_db, metadata, admins, reports, login_rate_limits, report_rate_limits, rate_count
+from app import app, get_engine, init_db, metadata, admins, reports, students, student_sessions, login_rate_limits, report_rate_limits, rate_count
 
 
 class CampusReporterTest(unittest.TestCase):
     def setUp(self):
         app.config['TESTING'] = True
         app.config.update(LOGIN_FAILURE_LIMIT=30, LOGIN_WINDOW_SECONDS=900,
-                          REPORT_POST_LIMIT=5, REPORT_WINDOW_SECONDS=900, DASHBOARD_PAGE_SIZE=20)
+                          REPORT_POST_LIMIT=5, REPORT_WINDOW_SECONDS=900, DASHBOARD_PAGE_SIZE=20,
+                          STUDENT_LOGIN_FAILURE_LIMIT=10, STUDENT_SIGNUP_LIMIT=5, STUDENT_AUTH_WINDOW_SECONDS=900)
         metadata.drop_all(get_engine())
         init_db()
         with get_engine().begin() as connection:
             connection.execute(insert(admins).values(username='admin', password_hash=generate_password_hash('example-password')))
+            student_id = connection.execute(insert(students).values(username='existing_student', password_hash=generate_password_hash('student-password-123'))).inserted_primary_key[0]
+            connection.execute(insert(student_sessions).values(id='fixture-session', student_id=student_id, expires_at=int(time.time()) + 7200))
         self.client = app.test_client()
+        with self.client.session_transaction() as sess:
+            sess['student_session_id'] = 'fixture-session'
 
     def post_form(self, url, data):
         with self.client.session_transaction() as sess:
@@ -69,6 +74,95 @@ class CampusReporterTest(unittest.TestCase):
         self.assertEqual(self.post_form('/report', {'source': 'SMS', 'message': ''}).status_code, 400)
         with get_engine().connect() as connection:
             self.assertEqual(connection.execute(select(reports)).all(), [])
+
+    def test_public_alerts_but_reports_require_student_login(self):
+        visitor = app.test_client()
+        self.assertEqual(visitor.get('/alerts').status_code, 200)
+        self.assertEqual(visitor.get('/awareness').status_code, 200)
+        self.assertIn('/student/login', visitor.get('/report').headers['Location'])
+        with visitor.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        response = visitor.post('/report', data={'csrf_token': 'test-token', 'source': 'SMS', 'message': 'example'})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/student/login', response.headers['Location'])
+        with get_engine().connect() as connection:
+            self.assertEqual(connection.execute(select(reports)).all(), [])
+
+    def test_student_signup_login_report_and_logout(self):
+        visitor = app.test_client()
+        def post(path, data):
+            with visitor.session_transaction() as sess:
+                sess['csrf_token'] = 'test-token'
+            return visitor.post(path, data={**data, 'csrf_token': 'test-token'})
+        self.assertEqual(visitor.get('/student/signup').status_code, 200)
+        response = post('/student/signup', {'username': 'Student_One', 'password': 'a-strong-password-123', 'confirm_password': 'a-strong-password-123'})
+        self.assertEqual(response.status_code, 302)
+        self.assertIn('/student/login', response.headers['Location'])
+        with get_engine().connect() as connection:
+            row = connection.execute(select(students).where(students.c.username == 'student_one')).mappings().one()
+            self.assertNotEqual(row['password_hash'], 'a-strong-password-123')
+            from werkzeug.security import check_password_hash
+            self.assertTrue(check_password_hash(row['password_hash'], 'a-strong-password-123'))
+        self.assertEqual(visitor.get('/report').status_code, 302)
+        self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'wrong'}).status_code, 401)
+        self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'a-strong-password-123'}).status_code, 302)
+        self.assertEqual(visitor.get('/report').status_code, 200)
+        self.assertEqual(visitor.get('/admin').status_code, 302)
+        self.assertEqual(post('/report', {'source': 'SMS', 'message': 'Example'}).status_code, 302)
+        old_cookie = visitor.get_cookie(app.config['SESSION_COOKIE_NAME']).value
+        self.assertTrue(visitor.get_cookie(app.config['SESSION_COOKIE_NAME']).http_only)
+        self.assertEqual(post('/student/logout', {}).status_code, 302)
+        self.assertEqual(visitor.get('/report').status_code, 302)
+        visitor.set_cookie(app.config['SESSION_COOKIE_NAME'], old_cookie)
+        self.assertEqual(visitor.get('/report').status_code, 302)
+
+    def test_student_signup_validation_and_csrf(self):
+        visitor = app.test_client()
+        data = {'username': 'newstudent', 'password': 'a-good-password', 'confirm_password': 'a-good-password'}
+        self.assertEqual(visitor.post('/student/signup', data=data).status_code, 400)
+        with visitor.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        base = {**data, 'csrf_token': 'test-token'}
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'username': 'bad name'}).status_code, 400)
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'password': 'short', 'confirm_password': 'short'}).status_code, 400)
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'confirm_password': 'not-the-same'}).status_code, 400)
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'username': 'EXISTING_STUDENT'}).status_code, 400)
+        with get_engine().connect() as connection:
+            self.assertEqual(len(connection.execute(select(students)).all()), 1)
+
+    def test_student_login_and_signup_have_limits(self):
+        app.config.update(STUDENT_LOGIN_FAILURE_LIMIT=2, STUDENT_SIGNUP_LIMIT=2)
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        login = {'username': 'existing_student', 'password': 'wrong', 'csrf_token': 'test-token'}
+        for _ in range(2):
+            self.assertEqual(visitor.post('/student/login', data=login).status_code, 401)
+        self.assertEqual(visitor.post('/student/login', data=login).status_code, 429)
+        signup = {'username': '!', 'password': 'a-good-password', 'confirm_password': 'a-good-password', 'csrf_token': 'test-token'}
+        for _ in range(2):
+            self.assertEqual(visitor.post('/student/signup', data=signup).status_code, 400)
+        self.assertEqual(visitor.post('/student/signup', data=signup).status_code, 429)
+        self.assertEqual(visitor.post('/student/logout', data={}).status_code, 400)
+
+    def test_expired_student_session_cannot_report(self):
+        from sqlalchemy import update
+        with get_engine().begin() as connection:
+            connection.execute(update(student_sessions).where(student_sessions.c.id == 'fixture-session').values(expires_at=int(time.time()) - 1))
+        self.assertEqual(self.client.get('/report').status_code, 302)
+        self.assertEqual(self.client.get('/alerts').status_code, 200)
+
+    def test_admin_and_student_sign_out_are_independent(self):
+        self.login()
+        self.assertEqual(self.client.get('/admin').status_code, 200)
+        self.assertEqual(self.client.get('/report').status_code, 200)
+        self.post_form('/admin/logout', {})
+        self.assertEqual(self.client.get('/admin').status_code, 302)
+        self.assertEqual(self.client.get('/report').status_code, 200)
+        self.login()
+        self.post_form('/student/logout', {})
+        self.assertEqual(self.client.get('/report').status_code, 302)
+        self.assertEqual(self.client.get('/admin').status_code, 200)
 
     def test_non_ascii_csrf_token_is_rejected(self):
         with self.client.session_transaction() as sess:

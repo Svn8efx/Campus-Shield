@@ -37,3 +37,9 @@
  .inline-cta .button{width:100%}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important}}
+
+.student-nav-form{margin:0}
+.student-nav-action{border:0;background:none;color:inherit;cursor:pointer;font:inherit;padding:10px 0;min-height:44px}
+.student-nav-action:hover{text-decoration:underline}
+.student-nav-action:focus-visible{outline:3px solid #5cbf92;outline-offset:3px}
+@media(max-width:767px){.student-nav-action{width:100%;text-align:left;padding:10px 12px}}
