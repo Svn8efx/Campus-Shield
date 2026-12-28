@@ -43,3 +43,9 @@
 .student-nav-action:hover{text-decoration:underline}
 .student-nav-action:focus-visible{outline:3px solid #5cbf92;outline-offset:3px}
 @media(max-width:767px){.student-nav-action{width:100%;text-align:left;padding:10px 12px}}
+
+.student-greeting{color:var(--green);overflow-wrap:anywhere;max-width:160px}
+.password-toggle{display:block;min-height:44px;padding:8px 0;border:0;background:transparent;color:var(--green);font:700 13px 'DM Sans',Arial,sans-serif;cursor:pointer}
+.password-toggle[hidden]{display:none}
+.password-toggle:focus-visible{outline:3px solid #5cbf92;outline-offset:3px}
+@media(max-width:767px){.student-greeting{max-width:none;padding:10px 12px}}

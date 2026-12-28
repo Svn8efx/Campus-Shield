@@ -3,6 +3,17 @@ document.documentElement.classList.add('js-enabled');
 
 // Small interface helpers. The server validates every form too.
 document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.password-toggle').forEach((button) => {
+    const field = document.getElementById(button.getAttribute('aria-controls'));
+    if (!field || field.type !== 'password') return;
+    button.hidden = false;
+    button.addEventListener('click', () => {
+      const show = field.type === 'password';
+      field.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', String(show));
+      button.textContent = show ? 'Hide password' : 'Show password';
+    });
+  });
   const menuToggle = document.querySelector('.menu-toggle');
   const navigation = document.querySelector('#primary-nav');
   if (menuToggle && navigation) {

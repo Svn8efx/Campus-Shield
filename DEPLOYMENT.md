@@ -2,7 +2,7 @@
 
 CampusShield is a Flask application. The current live version runs directly on Vercel with an external Filess MySQL database. The local SQLite database is for development; it is separate from the hosted database.
 
-The existing deployment was uploaded directly and is not connected to GitHub for automatic updates. Pushing this repository alone does not update that deployment. Connect the repository in Vercel or upload a new deployment when you are ready. Check the selected hosting and database plans and their usage limits before deploying; this project does not require a paid plan for local use.
+The Vercel project is connected to GitHub, so pushes to its production branch trigger deployments. Check deployment status in Vercel after pushing. Check the selected hosting and database plans and their usage limits before deploying; this project does not require a paid plan for local use.
 
 ## Configuration
 
@@ -21,13 +21,13 @@ Deploy the repository root as a Python application. `pyproject.toml` declares th
 
 The files in `public/static/` are the single source of static assets for Flask and Vercel, served under `/static/`. After deploying, test the home page, favicon, report submission, admin sign-in, review, public alerts and logout with invented sample data.
 
-The build runs `init-db`, which creates missing tables without deleting existing tables or reports. Student accounts add `students`, `student_sessions`, `student_login_rate_limits` and `student_signup_rate_limits`. Existing admin and report data remain in their existing tables. The previous global `login_attempts` table, if present, is not used or dropped. The database user needs permission to create tables and indexes.
+The build runs `init-db`, which creates missing tables without deleting existing tables or reports. Student accounts use `students`, `student_profiles`, `student_sessions`, `student_login_rate_limits` and `student_signup_rate_limits`. The new profiles table stores names for newly registered students; older accounts continue working and display their username. Existing admin and report data remain in their existing tables. The previous global `login_attempts` table, if present, is not used or dropped. The database user needs permission to create tables and indexes, including the new profiles table, during the build.
 
 ## Request limits and IP addresses
 
 In `app.py`, `LOGIN_FAILURE_LIMIT` and `LOGIN_WINDOW_SECONDS` default to 30 failed logins per 900 seconds, while `REPORT_POST_LIMIT` and `REPORT_WINDOW_SECONDS` default to 5 report POSTs per 900 seconds. Change these `app.config` defaults and redeploy if your campus needs different values. A fixed window can allow bursts across its boundary. Visitors on the same Wi-Fi share an IP limit.
 
-Student accounts use separate per-visitor counters: `STUDENT_LOGIN_FAILURE_LIMIT` defaults to 10 failed attempts and `STUDENT_SIGNUP_LIMIT` defaults to 5 sign-up POSTs per `STUDENT_AUTH_WINDOW_SECONDS` (900 seconds). Accounts are username/password only and are not college-verified. There is no self-service password reset. The browser holds a signed session cookie and the student session is checked in the database, expires after two hours and is revoked on sign-out.
+Student accounts use separate per-visitor counters: `STUDENT_LOGIN_FAILURE_LIMIT` defaults to 10 failed attempts and `STUDENT_SIGNUP_LIMIT` defaults to 5 sign-up POSTs per `STUDENT_AUTH_WINDOW_SECONDS` (900 seconds). Accounts use a name, username and password and are not college-verified. There is no self-service password reset. The browser holds a signed session cookie and the student session is checked in the database, expires after two hours and is revoked on sign-out.
 
 The counters use an HMAC of the visitor IP with the existing `SECRET_KEY`; the new tables do not store raw IP addresses. Keep that key stable across instances. Rotating it starts new counter identities. Expired counter rows are deleted on later requests. On Vercel, where the platform overwrites `X-Vercel-Forwarded-For`, the app uses that header only when the server-side `VERCEL` environment marker equals `1`. Elsewhere it ignores forwarded IP headers and uses the direct connection address. A missing or invalid Vercel address falls back to the connection address, which can cause visitors to share a bucket. Do not run this configuration behind an untrusted direct-to-app proxy.
 

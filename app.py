@@ -71,6 +71,9 @@ students = Table('students', metadata,
     Column('id', Integer, primary_key=True),
     Column('username', String(32), unique=True, nullable=False),
     Column('password_hash', String(255), nullable=False))
+student_profiles = Table('student_profiles', metadata,
+    Column('student_id', Integer, primary_key=True),
+    Column('name', String(80), nullable=False))
 student_sessions = Table('student_sessions', metadata,
     Column('id', String(64), primary_key=True),
     Column('student_id', Integer, nullable=False, index=True),
@@ -195,8 +198,10 @@ def current_student():
     token = session.get('student_session_id')
     if not isinstance(token, str) or not token or len(token) > 64:
         return None
-    query = select(students.c.id, students.c.username).join(
-        student_sessions, students.c.id == student_sessions.c.student_id
+    query = select(students.c.id, students.c.username,
+        func.coalesce(student_profiles.c.name, students.c.username).label('display_name')).select_from(
+        students.join(student_sessions, students.c.id == student_sessions.c.student_id)
+        .outerjoin(student_profiles, students.c.id == student_profiles.c.student_id)
     ).where(student_sessions.c.id == token, student_sessions.c.expires_at > int(time.time()))
     with get_engine().connect() as connection:
         g.student = connection.execute(query).mappings().first()
@@ -286,14 +291,17 @@ def awareness():
 @app.route('/student/signup', methods=['GET', 'POST'])
 def student_signup():
     if request.method == 'POST':
+        name = request.form.get('name', '').strip()
+        username = request.form.get('username', '').strip().lower()
         window = app.config['STUDENT_AUTH_WINDOW_SECONDS']
         if rate_count(student_signup_rate_limits, window, increment=True) > app.config['STUDENT_SIGNUP_LIMIT']:
             flash('Too many sign-up attempts. Please wait a little and try again.', 'error')
-            return rate_limited_response('student_signup.html', window, username=request.form.get('username', ''))
-        username = request.form.get('username', '').strip().lower()
+            return rate_limited_response('student_signup.html', window, name=name, username=username)
         password = request.form.get('password', '')
         confirmation = request.form.get('confirm_password', '')
-        if not re.fullmatch(r'[a-z0-9_]{3,32}', username):
+        if not name or len(name) > 80 or not all(char.isprintable() for char in name):
+            flash('Enter a name between 1 and 80 characters.', 'error')
+        elif not re.fullmatch(r'[a-z0-9_]{3,32}', username):
             flash('Use 3–32 letters, numbers or underscores for your username.', 'error')
         elif len(password) < 12 or len(password) > 256 or not password.strip():
             flash('Choose a password between 12 and 256 characters.', 'error')
@@ -303,14 +311,15 @@ def student_signup():
             password_hash = generate_password_hash(password)
             try:
                 with get_engine().begin() as connection:
-                    connection.execute(insert(students).values(username=username, password_hash=password_hash))
+                    student_id = connection.execute(insert(students).values(username=username, password_hash=password_hash)).inserted_primary_key[0]
+                    connection.execute(insert(student_profiles).values(student_id=student_id, name=name))
             except IntegrityError:
                 flash('That username is already taken. Please choose another.', 'error')
             else:
                 flash('Your account is ready. Sign in to submit a report.', 'success')
                 return redirect(url_for('student_login'))
-        return render_template('student_signup.html', username=username), 400
-    return render_template('student_signup.html', username='')
+        return render_template('student_signup.html', name=name, username=username), 400
+    return render_template('student_signup.html', name='', username='')
 
 
 @app.route('/student/login', methods=['GET', 'POST'])
@@ -323,7 +332,10 @@ def student_login():
             flash('Too many sign-in attempts. Please wait a little and try again.', 'error')
             return rate_limited_response('student_login.html', window, username=username)
         with get_engine().connect() as connection:
-            student = connection.execute(select(students).where(students.c.username == username)).mappings().first() if len(username) <= 32 else None
+            query = select(students, func.coalesce(student_profiles.c.name, students.c.username).label('display_name')).select_from(
+                students.outerjoin(student_profiles, students.c.id == student_profiles.c.student_id)
+            ).where(students.c.username == username)
+            student = connection.execute(query).mappings().first() if len(username) <= 32 else None
         if student and len(password) <= 256 and check_password_hash(student['password_hash'], password):
             token = secrets.token_urlsafe(32)
             old_token = session.get('student_session_id')
@@ -335,7 +347,7 @@ def student_login():
                 connection.execute(insert(student_sessions).values(id=token, student_id=student['id'], expires_at=now + 7200))
             session['student_session_id'] = token
             session.pop('csrf_token', None)
-            flash('Welcome back! You can now submit a report.', 'success')
+            flash(f"Hi, {student['display_name']}! You can now submit a report.", 'success')
             return redirect(url_for('report'))
         rate_count(student_login_rate_limits, window, increment=True)
         flash('Incorrect username or password.', 'error')

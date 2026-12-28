@@ -12,7 +12,7 @@ os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_po
 os.environ.pop('APP_ENV', None)
 from sqlalchemy import insert, select, text
 from werkzeug.security import generate_password_hash
-from app import app, get_engine, init_db, metadata, admins, reports, students, student_sessions, login_rate_limits, report_rate_limits, rate_count
+from app import app, get_engine, init_db, metadata, admins, reports, students, student_profiles, student_sessions, login_rate_limits, report_rate_limits, rate_count
 
 
 class CampusReporterTest(unittest.TestCase):
@@ -95,18 +95,22 @@ class CampusReporterTest(unittest.TestCase):
                 sess['csrf_token'] = 'test-token'
             return visitor.post(path, data={**data, 'csrf_token': 'test-token'})
         self.assertEqual(visitor.get('/student/signup').status_code, 200)
-        response = post('/student/signup', {'username': 'Student_One', 'password': 'a-strong-password-123', 'confirm_password': 'a-strong-password-123'})
+        response = post('/student/signup', {'name': 'Anish Kumar', 'username': 'Student_One', 'password': 'a-strong-password-123', 'confirm_password': 'a-strong-password-123'})
         self.assertEqual(response.status_code, 302)
         self.assertIn('/student/login', response.headers['Location'])
         with get_engine().connect() as connection:
             row = connection.execute(select(students).where(students.c.username == 'student_one')).mappings().one()
+            self.assertEqual(connection.execute(select(student_profiles.c.name).where(student_profiles.c.student_id == row['id'])).scalar_one(), 'Anish Kumar')
             self.assertNotEqual(row['password_hash'], 'a-strong-password-123')
             from werkzeug.security import check_password_hash
             self.assertTrue(check_password_hash(row['password_hash'], 'a-strong-password-123'))
         self.assertEqual(visitor.get('/report').status_code, 302)
         self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'wrong'}).status_code, 401)
         self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'a-strong-password-123'}).status_code, 302)
-        self.assertEqual(visitor.get('/report').status_code, 200)
+        report_page = visitor.get('/report')
+        self.assertEqual(report_page.status_code, 200)
+        self.assertIn(b'Hi, Anish Kumar!', report_page.data)
+        self.assertIn(b'Hi, Anish Kumar! You can now submit a report.', report_page.data)
         self.assertEqual(visitor.get('/admin').status_code, 302)
         self.assertEqual(post('/report', {'source': 'SMS', 'message': 'Example'}).status_code, 302)
         old_cookie = visitor.get_cookie(app.config['SESSION_COOKIE_NAME']).value
@@ -117,18 +121,55 @@ class CampusReporterTest(unittest.TestCase):
         self.assertEqual(visitor.get('/report').status_code, 302)
 
     def test_student_signup_validation_and_csrf(self):
+        app.config['STUDENT_SIGNUP_LIMIT'] = 20
         visitor = app.test_client()
-        data = {'username': 'newstudent', 'password': 'a-good-password', 'confirm_password': 'a-good-password'}
+        data = {'name': 'New Student', 'username': 'newstudent', 'password': 'a-good-password', 'confirm_password': 'a-good-password'}
         self.assertEqual(visitor.post('/student/signup', data=data).status_code, 400)
         with visitor.session_transaction() as sess:
             sess['csrf_token'] = 'test-token'
         base = {**data, 'csrf_token': 'test-token'}
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'name': '   '}).status_code, 400)
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'name': 'x' * 81}).status_code, 400)
+        self.assertEqual(visitor.post('/student/signup', data={**base, 'name': 'Bad\nName'}).status_code, 400)
         self.assertEqual(visitor.post('/student/signup', data={**base, 'username': 'bad name'}).status_code, 400)
         self.assertEqual(visitor.post('/student/signup', data={**base, 'password': 'short', 'confirm_password': 'short'}).status_code, 400)
         self.assertEqual(visitor.post('/student/signup', data={**base, 'confirm_password': 'not-the-same'}).status_code, 400)
         self.assertEqual(visitor.post('/student/signup', data={**base, 'username': 'EXISTING_STUDENT'}).status_code, 400)
         with get_engine().connect() as connection:
             self.assertEqual(len(connection.execute(select(students)).all()), 1)
+
+    def test_existing_student_greeting_falls_back_to_username(self):
+        self.assertIn(b'Hi, existing_student!', self.client.get('/').data)
+
+    def test_init_db_adds_profiles_without_changing_existing_accounts(self):
+        student_profiles.drop(get_engine())
+        init_db()
+        with get_engine().connect() as connection:
+            self.assertEqual(connection.execute(select(students.c.username)).scalar_one(), 'existing_student')
+            self.assertEqual(connection.execute(select(student_profiles)).all(), [])
+        self.assertIn(b'Hi, existing_student!', self.client.get('/report').data)
+
+    def test_name_is_preserved_on_validation_error_and_escaped_in_greeting(self):
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'name': '<Student>', 'username': 'newstudent',
+                'password': 'short', 'confirm_password': 'short'}
+        failed = visitor.post('/student/signup', data=data)
+        self.assertIn(b'value="&lt;Student&gt;"', failed.data)
+        data.update(password='a-good-password', confirm_password='a-good-password')
+        self.assertEqual(visitor.post('/student/signup', data=data).status_code, 302)
+        self.assertEqual(visitor.post('/student/login', data={'csrf_token': 'test-token', 'username': 'newstudent', 'password': 'a-good-password'}).status_code, 302)
+        page = visitor.get('/').data
+        self.assertIn(b'Hi, &lt;Student&gt;!', page)
+        self.assertNotIn(b'Hi, <Student>!', page)
+
+    def test_password_controls_on_every_password_form(self):
+        for path, count in [('/student/signup', 2), ('/student/login', 1), ('/admin/login', 1)]:
+            with self.subTest(path=path):
+                page = self.client.get(path).data
+                self.assertEqual(page.count(b'class="password-toggle"'), count)
+                self.assertEqual(page.count(b'aria-pressed="false" hidden'), count)
 
     def test_student_login_and_signup_have_limits(self):
         app.config.update(STUDENT_LOGIN_FAILURE_LIMIT=2, STUDENT_SIGNUP_LIMIT=2)
