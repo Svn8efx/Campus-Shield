@@ -6,8 +6,9 @@
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
   <script defer src="{{ url_for('static', filename='app.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='redesign.css') }}">
 </head>
-<body>
+<body class="redesign">
 <header class="site-header"><div class="nav-wrap">
   <a class="brand" href="{{ url_for('home') }}"><span class="brand-icon">✓</span><span>Campus<span class="brand-accent">Shield</span><small>PHISHING REPORTER</small></span></a>
   <button class="menu-toggle" type="button" aria-controls="primary-nav" aria-expanded="false" aria-label="Open navigation menu"><span class="menu-icon" aria-hidden="true"><span></span><span></span><span></span></span><span class="menu-label">Menu</span></button>

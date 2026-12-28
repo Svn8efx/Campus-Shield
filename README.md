@@ -39,6 +39,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **Add context:** include a suspicious link as text and any useful details, if needed.
 - **Read verified alerts:** see the warnings an administrator has chosen to publish.
 - **Learn the signs:** find simple tips about pressure, unknown senders, links, OTPs and unusual fees.
+- **Animated guidance:** the home page illustrates warning signs, and the report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.
 - **Use it on a phone:** a compact menu, responsive cards and touch-friendly controls make the site easier to navigate on smaller screens.
 
 ### For administrators
@@ -73,7 +74,7 @@ flowchart LR
 
 ## 📸 Preview
 
-The screenshots below were captured from an earlier local version using **invented example reports**. They do not contain real student submissions; the current site asks students to sign in before reporting.
+The screenshots below show an earlier design using **invented example reports**. The current site has a refreshed animated design and asks students to sign in before reporting.
 
 <div align="center">
 
@@ -262,7 +263,7 @@ Campus-Shield/
 │   ├── student_login.html    # Student sign-in
 │   ├── student_signup.html   # Student registration
 │   └── dashboard.html        # Admin report review
-├── public/static/            # CSS, JavaScript and favicon for Flask and Vercel
+├── public/static/            # CSS (including redesign.css), JavaScript and favicon
 ├── docs/screenshots/         # Banner and example screenshots in this README
 ├── test_app.py               # Backend workflow tests
 ├── test_frontend.js          # JavaScript helper checks

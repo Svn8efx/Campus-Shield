@@ -54,7 +54,7 @@ class CampusReporterTest(unittest.TestCase):
         self.assertEqual(self.client.get('/admin').status_code, 302)
 
     def test_static_urls_serve_public_assets(self):
-        for name, mimes in [('style.css', {'text/css'}), ('app.js', {'text/javascript', 'application/javascript'}), ('favicon.svg', {'image/svg+xml'})]:
+        for name, mimes in [('style.css', {'text/css'}), ('redesign.css', {'text/css'}), ('app.js', {'text/javascript', 'application/javascript'}), ('favicon.svg', {'image/svg+xml'})]:
             with self.subTest(asset=name):
                 response = self.client.get('/static/' + name)
                 try:

@@ -3,6 +3,16 @@ const assert = require('node:assert/strict');
 const listeners = {};
 const message = { value: 'Hi', maxLength: 5000, addEventListener: (name, cb) => { listeners.input = cb; } };
 const counter = { textContent: '' };
+const radarCaption = { textContent: '' };
+const radarPreview = { textContent: '' };
+const hintNames = ['urgency', 'money', 'secret', 'link'];
+const hints = hintNames.map((name) => ({
+  getAttribute: () => name,
+  active: false,
+  classList: {},
+}));
+// Bind each mock classList to its own hint.
+hints.forEach((hint) => { hint.classList.toggle = (_name, active) => { hint.active = active; }; });
 const decision = { value: 'pending', addEventListener: (name, cb) => { listeners.change = cb; } };
 const warning = { required: false };
 const reviewForm = { querySelector: (selector) => selector.includes('select') ? decision : warning };
@@ -17,8 +27,8 @@ const toggles = Object.keys(fields).map((id) => ({
 global.document = {
   documentElement: { classList: { add: () => {} } },
   addEventListener: (name, cb) => { if (name === 'DOMContentLoaded') cb(); },
-  querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : null,
-  querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : [reviewForm],
+  querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : selector === '#radar-caption' ? radarCaption : selector === '#radar-preview' ? radarPreview : null,
+  querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : selector === '[data-hint]' ? hints : [reviewForm],
   getElementById: (id) => fields[id],
 };
 require('./public/static/app.js');
@@ -38,6 +48,19 @@ assert.equal(counter.textContent, '2 / 5000 characters');
 message.value = 'Hello';
 listeners.input();
 assert.equal(counter.textContent, '5 / 5000 characters');
+message.value = 'Urgent: pay a fee today';
+listeners.input();
+assert.equal(radarCaption.textContent, '2 possible signs · not a verdict');
+assert.equal(radarPreview.textContent, 'Urgent: pay a fee today');
+assert.deepEqual(hints.map((hint) => hint.active), [true, true, false, false]);
+message.value = '<script>example</script>';
+listeners.input();
+assert.equal(radarPreview.textContent, '<script>example</script>');
+message.value = '';
+listeners.input();
+assert.equal(radarCaption.textContent, 'Look for warning signs.');
+assert.equal(radarPreview.textContent, 'Your message preview appears here as you type.');
+assert.deepEqual(hints.map((hint) => hint.active), [false, false, false, false]);
 assert.equal(warning.required, false);
 decision.value = 'fraudulent';
 listeners.change();

@@ -40,8 +40,28 @@ document.addEventListener('DOMContentLoaded', () => {
   const message = document.querySelector('#message');
   const counter = document.querySelector('#message-counter');
   if (message && counter) {
+    const radarCaption = document.querySelector('#radar-caption');
+    const radarPreview = document.querySelector('#radar-preview');
+    const hintRules = {
+      urgency: /urgent|today|immediately|expir/i,
+      money: /pay|fee|money|upi/i,
+      secret: /otp|password|\bpin\b/i,
+      link: /click|link|https?:\/\//i,
+    };
+    const radarHints = radarCaption ? document.querySelectorAll('[data-hint]') : [];
     const updateCount = () => {
       counter.textContent = `${message.value.length} / ${message.maxLength} characters`;
+      if (radarCaption) {
+        if (radarPreview) radarPreview.textContent = message.value.slice(0, 160) || 'Your message preview appears here as you type.';
+        let count = 0;
+        radarHints.forEach((hint) => {
+          const rule = hintRules[hint.getAttribute('data-hint')];
+          const active = Boolean(rule && rule.test(message.value));
+          hint.classList.toggle('is-active', active);
+          if (active) count += 1;
+        });
+        radarCaption.textContent = message.value.trim() ? `${count} possible signs · not a verdict` : 'Look for warning signs.';
+      }
     };
     message.addEventListener('input', updateCount);
     updateCount();
