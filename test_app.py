@@ -48,6 +48,17 @@ class CampusReporterTest(unittest.TestCase):
             response.close()
         self.assertEqual(self.client.get('/admin').status_code, 302)
 
+    def test_static_urls_serve_public_assets(self):
+        for name, mimes in [('style.css', {'text/css'}), ('app.js', {'text/javascript', 'application/javascript'}), ('favicon.svg', {'image/svg+xml'})]:
+            with self.subTest(asset=name):
+                response = self.client.get('/static/' + name)
+                try:
+                    self.assertEqual(response.status_code, 200)
+                    self.assertIn(response.mimetype, mimes)
+                    self.assertEqual(response.data, (Path(app.root_path) / 'public' / 'static' / name).read_bytes())
+                finally:
+                    response.close()
+
     def test_base_template_default_title(self):
         from flask import render_template
         with app.test_request_context('/'):

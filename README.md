@@ -255,8 +255,7 @@ Campus-Shield/
 │   ├── awareness.html        # Phishing safety tips
 │   ├── login.html            # Admin login
 │   └── dashboard.html        # Admin report review
-├── static/                   # CSS, JavaScript and favicon for Flask
-├── public/static/            # Matching static files for Vercel's CDN
+├── public/static/            # CSS, JavaScript and favicon for Flask and Vercel
 ├── docs/screenshots/         # Banner and example screenshots in this README
 ├── test_app.py               # Backend workflow tests
 ├── test_frontend.js          # JavaScript helper checks
@@ -285,7 +284,7 @@ node test_frontend.js
 
 ## 🌐 Deployment notes
 
-The current website uses **Vercel for the Flask app** and an external **MySQL database**. The files in `public/static/` are served by Vercel; keep them in sync with `static/` when editing the site. `pyproject.toml` configures the Vercel build to initialise missing database tables.
+The current website uses **Vercel for the Flask app** and an external **MySQL database**. The files in `public/static/` are the single source of CSS, JavaScript and the favicon for both Flask and Vercel; their URLs remain under `/static/`. `pyproject.toml` configures the Vercel build to initialise missing database tables.
 
 For a hosted setup, configure `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY` and `JWT_SECRET_KEY` as private environment variables. Use different, long random values for the two signing keys and a TLS connection to the database. See [DEPLOYMENT.md](DEPLOYMENT.md) for more details.
 

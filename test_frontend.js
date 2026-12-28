@@ -12,7 +12,7 @@ global.document = {
   querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : null,
   querySelectorAll: () => [reviewForm],
 };
-require('./static/app.js');
+require('./public/static/app.js');
 assert.equal(counter.textContent, '2 / 5000 characters');
 message.value = 'Hello';
 listeners.input();

@@ -19,7 +19,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
-app = Flask(__name__)
+app = Flask(__name__, static_folder='public/static', static_url_path='/static')
 production = os.environ.get('APP_ENV') == 'production'
 secret = os.environ.get('SECRET_KEY')
 jwt_secret = os.environ.get('JWT_SECRET_KEY')

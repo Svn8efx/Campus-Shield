@@ -19,7 +19,7 @@ Keep actual credentials and signing keys out of Git. The database must permit co
 
 Deploy the repository root as a Python application. `pyproject.toml` declares the dependencies and a build command that initialises missing tables, so the database environment variables need to be available during the build. The app uses the external database for persistent data; do not rely on a local SQLite file in the serverless environment.
 
-The files in `public/static/` are served as static assets by Vercel. Keep them identical to the matching files in `static/` when making changes. After deploying, test the home page, favicon, report submission, admin sign-in, review, public alerts and logout with invented sample data.
+The files in `public/static/` are the single source of static assets for Flask and Vercel, served under `/static/`. After deploying, test the home page, favicon, report submission, admin sign-in, review, public alerts and logout with invented sample data.
 
 The build runs `init-db`, which creates the new `login_rate_limits` and `report_rate_limits` tables without deleting existing tables or reports. The previous global `login_attempts` table, if present, is not used or dropped. The database user needs permission to create tables and indexes.
 
