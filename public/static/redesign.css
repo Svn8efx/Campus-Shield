@@ -26,3 +26,34 @@
 @media(max-width:767px){.redesign .nav-wrap nav{background:#0d332b}.redesign .nav-wrap nav a.nav-button{background:#c7eb94;color:#0d332b}.redesign .student-nav-action{color:#fff}.process-grid{grid-template-columns:1fr;gap:22px}.process-track{margin:26px 0}.design-process,.design-latest{padding-top:54px;padding-bottom:54px}}
 @media(max-width:520px){.redesign-hero{padding:44px 0 55px}.hero-copy h1{font-size:clamp(40px,11vw,52px)}.redesign-lead{font-size:16px}.design-button{width:100%}.hero-copy .actions{align-items:stretch}.scan-card{padding:20px}.scan-message{font-size:17px}.design-panel{padding:32px 24px;min-height:300px}.design-form-side{padding:40px 20px 54px}.design-cta .design-button{width:100%}}
 @media(prefers-reduced-motion:reduce){.redesign *, .redesign *::before,.redesign *::after{animation:none!important;transition:none!important}.scan-verdict{opacity:1;transform:none}.scan-beam{display:none}}
+
+/* Stay informed: animated safety cards and response steps. */
+.awareness-intro{padding-top:72px;padding-bottom:72px}
+.awareness-intro h1{font-size:clamp(40px,6vw,76px);line-height:1.12;margin:0}
+.awareness-word{display:inline-block;margin-right:.12em;border-bottom:6px solid transparent;animation:awareness-word 6s infinite}
+.awareness-word:nth-child(2){animation-delay:2s}.awareness-word:nth-child(3){animation-delay:4s}
+.awareness-lead{font-size:18px;color:#647a75;margin:20px 0 36px;max-width:650px}
+.awareness-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.awareness-card{min-width:0;perspective:900px}
+.awareness-card summary{display:block;list-style:none;cursor:pointer;border-radius:20px;min-height:240px}
+.awareness-card summary::-webkit-details-marker{display:none}
+.awareness-card summary:focus-visible{outline:3px solid #177b5c;outline-offset:4px}
+.awareness-card-inner{display:block;position:relative;min-height:240px;transform-style:preserve-3d;transition:transform .6s}
+.awareness-card[open] .awareness-card-inner{transform:rotateY(180deg)}
+.awareness-face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:26px;border:1px solid #cbded2;border-radius:20px;backface-visibility:hidden;overflow-wrap:anywhere}
+.awareness-face strong{font-family:'Bricolage Grotesque',Manrope,Arial,sans-serif;font-size:18px}
+.awareness-face small{font-size:12px;font-weight:700;opacity:.75}.awareness-example{font-size:19px;line-height:1.45}
+.awareness-front{background:#fff;color:#12312b}.awareness-back{background:#0d332b;border-color:#0d332b;color:#fff;transform:rotateY(180deg)}
+.awareness-report{display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap;padding:30px 34px;margin-top:44px;border-radius:22px;background:#c7eb94}
+.awareness-report h2{font-size:clamp(24px,3vw,30px);margin:0 0 7px}.awareness-report p{margin:0;color:#315448}
+.awareness-response{background:#0d332b;color:#fff}.awareness-response-inner{padding-top:70px;padding-bottom:72px}
+.awareness-response .design-kicker{color:#c7eb94}.awareness-response h2{font-size:clamp(32px,4vw,42px);margin:0}
+.awareness-response-lead{color:#c5ddd2;margin:12px 0 28px}.awareness-actions{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.awareness-actions li{padding:20px;border-radius:16px;border:2px solid #2c5a4c;animation:awareness-light 8s infinite}
+.awareness-actions li:nth-child(2){animation-delay:2s}.awareness-actions li:nth-child(3){animation-delay:4s}.awareness-actions li:nth-child(4){animation-delay:6s}
+.awareness-actions li span{display:block;font-size:11px;font-weight:800;opacity:.75;margin-bottom:12px}.awareness-actions strong{display:block;font-family:'Bricolage Grotesque',Manrope,Arial,sans-serif;font-size:19px;line-height:1.25}.awareness-actions p{font-size:13px;line-height:1.6;margin:10px 0 0}.awareness-actions a{text-decoration:underline;text-underline-offset:3px}
+.awareness-more{padding-top:60px;padding-bottom:70px}.awareness-more h2{font-size:clamp(26px,3vw,32px);margin:0 0 10px}.awareness-more p{color:#647a75;max-width:760px;margin:0}.awareness-more a{color:#0d5c44;text-decoration:underline;text-underline-offset:3px}
+@keyframes awareness-word{0%,30%{border-color:#c7eb94;transform:translateY(-6px)}36%,100%{border-color:transparent;transform:none}}
+@keyframes awareness-light{0%,24%{background:#c7eb94;color:#0d332b;border-color:#c7eb94}28%,100%{background:transparent;color:#fff;border-color:#2c5a4c}}
+@media(max-width:900px){.awareness-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.awareness-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:520px){.awareness-intro{padding-top:48px;padding-bottom:50px}.awareness-grid,.awareness-actions{grid-template-columns:1fr}.awareness-card summary,.awareness-card-inner{min-height:220px}.awareness-report{padding:25px}.awareness-report .design-button{width:100%}.awareness-response-inner{padding-top:50px;padding-bottom:52px}.awareness-more{padding-top:45px;padding-bottom:50px}}

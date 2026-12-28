@@ -69,6 +69,16 @@ class CampusReporterTest(unittest.TestCase):
         with app.test_request_context('/'):
             self.assertIn('<title>CampusShield</title>', render_template('base.html'))
 
+    def test_awareness_cards_and_official_reporting_links(self):
+        response = self.client.get('/awareness')
+        self.assertEqual(response.status_code, 200)
+        page = response.data
+        self.assertEqual(page.count(b'data-awareness-card'), 6)
+        self.assertIn(b'href="/report"', page)
+        self.assertIn(b'href="tel:1930"', page)
+        self.assertIn(b'href="https://cybercrime.gov.in/"', page)
+        self.assertIn(b'href="https://sancharsaathi.gov.in/"', page)
+
     def test_missing_csrf_and_report_validation(self):
         self.assertEqual(self.client.post('/report', data={'source': 'SMS', 'message': 'hello'}).status_code, 400)
         self.assertEqual(self.post_form('/report', {'source': 'SMS', 'message': ''}).status_code, 400)

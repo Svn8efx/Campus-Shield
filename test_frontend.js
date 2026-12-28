@@ -1,6 +1,13 @@
 // Run with: node test_frontend.js
 const assert = require('node:assert/strict');
 const listeners = {};
+const cardFront = { setAttribute(name, value) { this[name] = value; } };
+const cardBack = { setAttribute(name, value) { this[name] = value; } };
+const awarenessCard = {
+  open: false,
+  querySelector: (selector) => selector === '[data-card-front]' ? cardFront : cardBack,
+  addEventListener(name, callback) { if (name === 'toggle') this.onToggle = callback; },
+};
 const message = { value: 'Hi', maxLength: 5000, addEventListener: (name, cb) => { listeners.input = cb; } };
 const counter = { textContent: '' };
 const radarCaption = { textContent: '' };
@@ -28,10 +35,20 @@ global.document = {
   documentElement: { classList: { add: () => {} } },
   addEventListener: (name, cb) => { if (name === 'DOMContentLoaded') cb(); },
   querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : selector === '#radar-caption' ? radarCaption : selector === '#radar-preview' ? radarPreview : null,
-  querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : selector === '[data-hint]' ? hints : [reviewForm],
+  querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : selector === '[data-hint]' ? hints : selector === '[data-awareness-card]' ? [awarenessCard] : [reviewForm],
   getElementById: (id) => fields[id],
 };
 require('./public/static/app.js');
+assert.equal(cardFront['aria-hidden'], 'false');
+assert.equal(cardBack['aria-hidden'], 'true');
+awarenessCard.open = true;
+awarenessCard.onToggle();
+assert.equal(cardFront['aria-hidden'], 'true');
+assert.equal(cardBack['aria-hidden'], 'false');
+awarenessCard.open = false;
+awarenessCard.onToggle();
+assert.equal(cardFront['aria-hidden'], 'false');
+assert.equal(cardBack['aria-hidden'], 'true');
 assert.equal(toggles[0].hidden, false);
 toggles[0].click();
 assert.equal(fields.password.type, 'text');

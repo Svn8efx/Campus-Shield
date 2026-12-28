@@ -38,7 +38,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
 - **Read verified alerts:** see the warnings an administrator has chosen to publish.
-- **Learn the signs:** find simple tips about pressure, unknown senders, links, OTPs and unusual fees.
+- **Learn the signs:** tap six interactive cards about pressure, unknown senders, links, OTPs and unusual fees. The page also links to Indian cybercrime reporting resources.
 - **Animated guidance:** the home page illustrates warning signs, and the report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.
 - **Use it on a phone:** a compact menu, responsive cards and touch-friendly controls make the site easier to navigate on smaller screens.
 

@@ -3,6 +3,18 @@ document.documentElement.classList.add('js-enabled');
 
 // Small interface helpers. The server validates every form too.
 document.addEventListener('DOMContentLoaded', () => {
+  // The cards use native details/summary, so they still work without JavaScript.
+  document.querySelectorAll('[data-awareness-card]').forEach((card) => {
+    const front = card.querySelector('[data-card-front]');
+    const back = card.querySelector('[data-card-back]');
+    if (!front || !back) return;
+    const updateFaces = () => {
+      front.setAttribute('aria-hidden', String(card.open));
+      back.setAttribute('aria-hidden', String(!card.open));
+    };
+    card.addEventListener('toggle', updateFaces);
+    updateFaces();
+  });
   document.querySelectorAll('.password-toggle').forEach((button) => {
     const field = document.getElementById(button.getAttribute('aria-controls'));
     if (!field || field.type !== 'password') return;
