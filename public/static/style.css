@@ -56,14 +56,14 @@
 
 /* Keep the footer links easy to find and comfortable to tap. */
 .footer-inner{align-items:center;gap:16px 32px}
+.footer-brand strong{display:block;font:800 18px Manrope,Arial,sans-serif;color:var(--ink);margin-bottom:6px}
 .footer-inner p{margin:0;max-width:520px}
-.footer-links{display:flex;flex-wrap:wrap;gap:8px 24px;font-size:13px;font-weight:700}
+.footer-links{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:8px 24px;font-size:13px;font-weight:700}
 .footer-links a{display:inline-flex;align-items:center;min-height:44px;color:var(--deep)}
 .footer-links a:hover{text-decoration:underline;color:var(--green)}
 .footer-links a:focus-visible{outline:3px solid #5cbf92;outline-offset:3px}
-.footer-bottom strong{font:800 16px Manrope,Arial,sans-serif;color:var(--ink)}
 @media(max-width:520px){
  .flash{padding-left:16px;padding-right:16px}
  .footer-inner{align-items:flex-start;gap:12px}
- .footer-links{gap:6px 24px}
+ .footer-links{justify-content:flex-start;gap:6px 24px}
 }
