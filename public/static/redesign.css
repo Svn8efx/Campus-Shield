@@ -6,6 +6,9 @@
 .redesign .brand-icon{background:#c7eb94;color:#0d332b}.redesign .brand-accent{color:#c7eb94}.redesign .brand small{color:#a8c6b7}
 .redesign .nav-button{background:#c7eb94;color:#0d332b;border-radius:999px}.redesign .student-greeting{color:#c7eb94}
 .redesign .menu-toggle{border-color:#719687;background:transparent;color:#fff}.redesign .menu-icon span{background:currentColor}
+.redesign footer{background:#0d332b;border-color:#ffffff1a}
+.redesign .footer-brand strong{color:#fff}.redesign .footer-inner p{color:#c5ddd2}
+.redesign .footer-links a{color:#e5f1e9}.redesign .footer-links a:hover{color:#c7eb94}
 .redesign .flash-wrap{width:100%}.redesign .button{border-radius:999px;transition:transform .2s,filter .2s}.redesign .button:hover{transform:translateY(-2px)}
 .design-kicker{font-size:11px;font-weight:800;letter-spacing:.15em;color:#177b5c;margin:0 0 16px}
 .redesign-hero{background:#0d332b;color:#fff;padding:65px 0 90px}.redesign-hero-grid{display:grid;grid-template-columns:1fr .9fr;align-items:center;gap:clamp(40px,6vw,90px)}

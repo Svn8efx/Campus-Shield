@@ -42,11 +42,12 @@ document.addEventListener('DOMContentLoaded', () => {
   if (message && counter) {
     const radarCaption = document.querySelector('#radar-caption');
     const radarPreview = document.querySelector('#radar-preview');
+    // Simple local keyword hints, not a phishing verdict or a replacement for review.
     const hintRules = {
-      urgency: /urgent|today|immediately|expir/i,
-      money: /pay|fee|money|upi/i,
-      secret: /otp|password|\bpin\b/i,
-      link: /click|link|https?:\/\//i,
+      urgency: /\b(?:urgent(?:ly)?|today|tonight|tomorrow|soon|immediate(?:ly)?|asap|deadline|expir(?:e|es|ed|ing|y)|suspend(?:ed|sion)?|blocked?|deactivat(?:e|ed|ion)|limited[\s-]+time|last[\s-]+chance|act[\s-]+now|right[\s-]+away|within\s+\d+\s+(?:minutes?|hours?|days?)|turant|jaldi|aaj)\b/i,
+      money: /\b(?:pay(?:ment|ments|ing|able)?|paid|fees?|money|upi|bank[\s-]+transfer|wire[\s-]+transfer|transfer\s+(?:money|funds)|gift[\s-]+cards?|crypto(?:currency)?|bitcoin|deposits?|refunds?|scholarships?|tuition|stipends?|certification|training[\s-]+charge|registration[\s-]+charge|account[\s-]+number|credit[\s-]+card|debit[\s-]+card|paise|paisa|rupaye)\b|₹\s*\d/i,
+      secret: /\b(?:otps?|passwords?|passcodes?|passphrases?|pins?|cvv|cvc|one[\s-]*time\s+(?:password|passcode|code)|verification[\s-]+code|security[\s-]+code|recovery[\s-]+code|login[\s-]+code|bank[\s-]+details|card[\s-]+details|aadhaar|pan[\s-]+card)\b/i,
+      link: /\b(?:click(?:\s+here)?|links?|https?:\/\/|www\.|bit\.ly\b|tinyurl\.com\b|(?:[a-z0-9-]+\.)+(?:com|org|net|edu|in|xyz|top|info)\b|tap\s+here|open\s+(?:the\s+)?attachment|download\s+(?:the\s+)?(?:app|file)|scan\s+(?:the\s+)?qr)\b/i,
     };
     const radarHints = radarCaption ? document.querySelectorAll('[data-hint]') : [];
     const updateCount = () => {

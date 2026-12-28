@@ -53,6 +53,23 @@ listeners.input();
 assert.equal(radarCaption.textContent, '2 possible signs · not a verdict');
 assert.equal(radarPreview.textContent, 'Urgent: pay a fee today');
 assert.deepEqual(hints.map((hint) => hint.active), [true, true, false, false]);
+function expectHints(text, expected) {
+  message.value = text;
+  listeners.input();
+  assert.deepEqual(hints.map((hint) => hint.active), expected, text);
+}
+// Examples based on job, scholarship and tuition scam warning signs.
+expectHints('paid soon, internship', [true, true, false, false]);
+expectHints('PAY your internship registration fee immediately', [true, true, false, false]);
+expectHints('Scholarship expires tomorrow. Send your bank details.', [true, true, true, false]);
+expectHints('Your account is suspended: share the one-time password', [true, false, true, false]);
+expectHints('Buy gift cards and send the PIN', [false, true, true, false]);
+expectHints('Deposit ₹500 and open the attachment', [false, true, false, true]);
+expectHints('Visit bit.ly/example or www.example.com', [false, false, false, true]);
+expectHints('Classes begin tomorrow', [true, false, false, false]);
+// Avoid accidental matches inside common unrelated words.
+expectHints('Coffee and display at the campaign meeting', [false, false, false, false]);
+expectHints('An internship opportunity for students', [false, false, false, false]);
 message.value = '<script>example</script>';
 listeners.input();
 assert.equal(radarPreview.textContent, '<script>example</script>');
