@@ -17,5 +17,15 @@
   {% with messages = get_flashed_messages(with_categories=true) %}{% if messages %}<div class="flash-wrap">{% for category, message in messages %}<div role="status" class="flash {{ category }}">{{ message }}</div>{% endfor %}</div>{% endif %}{% endwith %}
   {% block content %}{% endblock %}
 </main>
-<footer><div class="footer-inner"><div><strong>CampusShield</strong><p>Helping our campus recognise suspicious messages, together.</p></div><div><a href="{{ url_for('awareness') }}">Safety tips</a> · <a href="{{ url_for('alerts') }}">Alerts</a> · <a href="{{ url_for('login') }}">Admin</a></div></div><div class="footer-bottom">A student project for phishing awareness. If you are in immediate danger, contact your college or the relevant authorities.</div></footer>
+<footer>
+  <div class="footer-inner">
+    <p>Helping our campus recognise suspicious messages, together.</p>
+    <nav class="footer-links" aria-label="Footer navigation">
+      <a href="{{ url_for('awareness') }}">Safety tips</a>
+      <a href="{{ url_for('alerts') }}">Alerts</a>
+      <a href="{{ url_for('login') }}">Admin</a>
+    </nav>
+  </div>
+  <div class="footer-bottom"><strong>CampusShield</strong></div>
+</footer>
 </body></html>
