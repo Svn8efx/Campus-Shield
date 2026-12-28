@@ -10,7 +10,7 @@ from unittest.mock import patch
 _temp = tempfile.TemporaryDirectory()
 os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_posix()
 os.environ.pop('APP_ENV', None)
-from sqlalchemy import insert, select
+from sqlalchemy import insert, select, text
 from werkzeug.security import generate_password_hash
 from app import app, get_engine, init_db, metadata, admins, reports, login_rate_limits, report_rate_limits, rate_count
 
@@ -58,6 +58,23 @@ class CampusReporterTest(unittest.TestCase):
         self.assertEqual(self.post_form('/report', {'source': 'SMS', 'message': ''}).status_code, 400)
         with get_engine().connect() as connection:
             self.assertEqual(connection.execute(select(reports)).all(), [])
+
+    def test_non_ascii_csrf_token_is_rejected(self):
+        with self.client.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        response = self.client.post('/report', data={'source': 'SMS', 'message': 'hello', 'csrf_token': 'é'})
+        self.assertEqual(response.status_code, 400)
+        with get_engine().connect() as connection:
+            self.assertEqual(connection.execute(select(reports)).all(), [])
+
+    def test_init_db_preserves_legacy_login_attempts_table(self):
+        self.assertNotIn('login_attempts', metadata.tables)
+        with get_engine().begin() as connection:
+            connection.execute(text('CREATE TABLE login_attempts (bucket INTEGER PRIMARY KEY, count INTEGER NOT NULL)'))
+            connection.execute(text('INSERT INTO login_attempts (bucket, count) VALUES (1, 7)'))
+        init_db()
+        with get_engine().connect() as connection:
+            self.assertEqual(connection.execute(text('SELECT count FROM login_attempts WHERE bucket = 1')).scalar_one(), 7)
 
     def test_review_publish_and_unpublish(self):
         self.submit('Private original message')

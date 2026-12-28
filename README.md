@@ -246,7 +246,6 @@ Campus-Shield/
 ├── app.py                    # Flask routes, SQL tables and admin authentication
 ├── requirements.txt          # Python dependencies
 ├── pyproject.toml            # Vercel build settings and dependencies
-├── render.yaml               # Optional Render configuration
 ├── .env.example              # Variable names and examples; no real secrets
 ├── templates/                # HTML pages
 │   ├── base.html             # Shared navigation and footer

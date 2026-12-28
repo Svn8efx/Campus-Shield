@@ -21,7 +21,7 @@ Deploy the repository root as a Python application. `pyproject.toml` declares th
 
 The files in `public/static/` are served as static assets by Vercel. Keep them identical to the matching files in `static/` when making changes. After deploying, test the home page, favicon, report submission, admin sign-in, review, public alerts and logout with invented sample data.
 
-The build runs `init-db`, which creates the new `login_rate_limits` and `report_rate_limits` tables without deleting existing tables or reports. The previous global `login_attempts` table is left untouched. The database user needs permission to create tables and indexes.
+The build runs `init-db`, which creates the new `login_rate_limits` and `report_rate_limits` tables without deleting existing tables or reports. The previous global `login_attempts` table, if present, is not used or dropped. The database user needs permission to create tables and indexes.
 
 ## Request limits and IP addresses
 
@@ -40,10 +40,6 @@ python -m flask --app app create-admin
 ```
 
 Choose a username and password when prompted. Password characters are intentionally hidden while typing. Running this command for an existing username resets its password and revokes its existing sessions. The local SQLite account and the hosted MySQL account are separate.
-
-## Optional Render setup
-
-`render.yaml` provides an alternative web-service configuration. It is not needed for the current Vercel deployment. If using it, provide a persistent external database and the private environment variables above; test the whole workflow in that environment. Review the provider's current pricing and free-plan limits before choosing a service.
 
 ## Before real use
 

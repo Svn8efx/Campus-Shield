@@ -62,10 +62,6 @@ auth_sessions = Table('auth_sessions', metadata,
     Column('id', String(64), primary_key=True),
     Column('admin_id', Integer, nullable=False, index=True),
     Column('expires_at', Integer, nullable=False, index=True))
-login_attempts = Table('login_attempts', metadata,
-    Column('bucket', Integer, primary_key=True),
-    Column('count', Integer, nullable=False))
-# The old global table is left intact so existing data is never deleted.
 login_rate_limits = Table('login_rate_limits', metadata,
     Column('visitor_hash', String(64), primary_key=True),
     Column('bucket', Integer, primary_key=True, index=True),
@@ -146,7 +142,7 @@ def rate_limited_response(template, seconds, **context):
 def protect_forms():
     if request.method == 'POST':
         supplied = request.form.get('csrf_token', '')
-        if not supplied or not hmac.compare_digest(session.get('csrf_token', ''), supplied):
+        if not supplied or not hmac.compare_digest(session.get('csrf_token', '').encode('utf-8'), supplied.encode('utf-8')):
             abort(400, 'Your form has expired. Please refresh the page and try again.')
 
 
