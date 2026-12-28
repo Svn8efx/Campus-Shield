@@ -123,6 +123,33 @@ The admin dashboard is for the project owner. No live admin password is publishe
 
 ---
 
+## 🔗 Live links
+
+| What | Link |
+| --- | --- |
+| **Live website** · Vercel | [Open CampusShield ↗](https://project-mcy66.vercel.app/) |
+| **Report a message** | [Open the report form ↗](https://project-mcy66.vercel.app/report) |
+| **Verified alerts** | [See campus alerts ↗](https://project-mcy66.vercel.app/alerts) |
+| **Phishing awareness** | [Learn the signs ↗](https://project-mcy66.vercel.app/awareness) |
+| **Admin sign-in** | [Open admin login ↗](https://project-mcy66.vercel.app/admin/login) |
+| **GitHub repository** | [Svn8efx/Campus-Shield ↗](https://github.com/Svn8efx/Campus-Shield) |
+
+The Flask backend runs with the website on Vercel, and the live app uses Filess MySQL. There is no separate Render API or dedicated API health-check page in this project.
+
+---
+
+## 🛠️ Recent fixes and improvements
+
+- **Fairer admin login limit:** failed attempts are limited per visitor instead of sharing one global counter. Successful sign-ins don't add to the failure count.
+- **Report form protection:** the default limit is 5 report POST requests per visitor in a 15-minute fixed window. If the limit is reached, a friendly message appears and the form keeps its text.
+- **Easier report review:** the dashboard loads 20 reports per page and keeps the selected status filter when moving between pages.
+- **More private counters:** the database stores a keyed hash of the visitor's IP instead of the raw address, and expired counter rows are removed during later requests.
+- **Small details:** the default browser tab title is CampusShield, and the existing CSRF protection remains in place.
+
+These are basic protections; people on the same Wi-Fi may share a limit. See **Good to know** below for their limits and configuration.
+
+---
+
 ## 💻 Run it on your computer
 
 You'll need **Python 3.12 or newer**. The project runs locally with SQLite, so you don't have to install MySQL just to try it.
@@ -263,13 +290,13 @@ The current website uses **Vercel for the Flask app** and an external **MySQL da
 
 For a hosted setup, configure `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY` and `JWT_SECRET_KEY` as private environment variables. Use different, long random values for the two signing keys and a TLS connection to the database. See [DEPLOYMENT.md](DEPLOYMENT.md) for more details.
 
-The current live deployment was uploaded to Vercel directly, rather than connected to GitHub for automatic deployment. **Pushing this repository alone will not update that live site** unless the repository is connected to Vercel or a new upload is deployed.
+The existing Vercel project is connected to this GitHub repository, with `main` as the production branch. The current GitHub version was deployed to production manually after the connection was made. Future pushes to `main` are expected to trigger deployments automatically; this has not yet been verified with a subsequent push.
 
 ---
 
 ## 📝 Good to know
 
-- **Request limits:** each visitor can make up to 5 report submissions and 30 failed admin sign-ins per 15-minute fixed window. These defaults can be adjusted in `app.config` in `app.py`. Students sharing a public IP, such as a college Wi-Fi network, share a limit. The report form keeps its text when the limit is reached.
+- **Request limits:** each visitor can make up to 5 report POST requests and 30 failed admin sign-ins per 15-minute fixed window. Invalid report submissions also count after CSRF validation. These defaults can be adjusted in `app.config` in `app.py`. Students sharing a public IP, such as a college Wi-Fi network, share a limit. The report form keeps its text when the limit is reached.
 - **How visitors are identified:** database counters use a keyed hash of the IP address, not the address itself. Vercel's forwarded IP is used only in the Vercel runtime; elsewhere the direct connection address is used. Expired counter rows are removed during later requests. Fixed windows and IP limits are basic protections and can be bypassed by distributed traffic; concurrent login requests may exceed the failure threshold briefly.
 - **An administrator makes the decision.** The app does not scan links or automatically classify messages.
 - **Reports are stored on the server.** They are visible to signed-in administrators, while only separately written warnings are shown publicly.
@@ -296,7 +323,8 @@ CampusShield is a college project built to explore web development, databases an
 - [x] A live deployment with a hosted database
 - [ ] Stronger moderation, abuse protection and account management
 - [ ] Privacy, retention and security review before real-world use
-- [ ] Connect the repository to the live deployment for automatic updates
+- [x] Connect the repository to the existing Vercel project
+- [ ] Verify automatic deployment after a new push
 
 ---
 
