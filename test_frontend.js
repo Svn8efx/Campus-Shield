@@ -23,6 +23,8 @@ hints.forEach((hint) => { hint.classList.toggle = (_name, active) => { hint.acti
 const decision = { value: 'pending', addEventListener: (name, cb) => { listeners.change = cb; } };
 const warning = { required: false };
 const reviewForm = { querySelector: (selector) => selector.includes('select') ? decision : warning };
+const reportText = { textContent: '<script>safe</script> Urgent: pay today', replaceChildren(fragment) { this.children = fragment.children; } };
+const secondReport = { textContent: 'OTP needed', replaceChildren(fragment) { this.children = fragment.children; } };
 const fields = { password: { type: 'password' }, confirm_password: { type: 'password' } };
 const toggles = Object.keys(fields).map((id) => ({
   hidden: true,
@@ -35,10 +37,17 @@ global.document = {
   documentElement: { classList: { add: () => {} } },
   addEventListener: (name, cb) => { if (name === 'DOMContentLoaded') cb(); },
   querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : selector === '#radar-caption' ? radarCaption : selector === '#radar-preview' ? radarPreview : null,
-  querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : selector === '[data-hint]' ? hints : selector === '[data-awareness-card]' ? [awarenessCard] : [reviewForm],
+  querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : selector === '[data-hint]' ? hints : selector === '[data-awareness-card]' ? [awarenessCard] : selector === '.message-text' ? [reportText, secondReport] : [reviewForm],
   getElementById: (id) => fields[id],
+  createDocumentFragment: () => ({ children: [], append(node) { this.children.push(node); } }),
+  createTextNode: (value) => ({ type: 'text', textContent: value }),
+  createElement: (tag) => ({ type: tag, textContent: '' }),
 };
 require('./public/static/app.js');
+assert.equal(reportText.children.map((node) => node.textContent).join(''), reportText.textContent);
+assert.deepEqual(reportText.children.filter((node) => node.type === 'mark').map((node) => node.textContent), ['Urgent', 'pay', 'today']);
+assert.equal(reportText.children[0].textContent, '<script>safe</script> ');
+assert.deepEqual(secondReport.children.filter((node) => node.type === 'mark').map((node) => node.textContent), ['OTP']);
 assert.equal(cardFront['aria-hidden'], 'false');
 assert.equal(cardBack['aria-hidden'], 'true');
 awarenessCard.open = true;

@@ -49,18 +49,19 @@ document.addEventListener('DOMContentLoaded', () => {
       if (window.innerWidth > 767) setMenuOpen(false);
     });
   }
+  // Simple local keyword hints, not a phishing verdict or a replacement for review.
+  const hintRules = {
+    urgency: /\b(?:urgent(?:ly)?|today|tonight|tomorrow|soon|immediate(?:ly)?|asap|deadline|expir(?:e|es|ed|ing|y)|suspend(?:ed|sion)?|blocked?|deactivat(?:e|ed|ion)|limited[\s-]+time|last[\s-]+chance|act[\s-]+now|right[\s-]+away|within\s+\d+\s+(?:minutes?|hours?|days?)|turant|jaldi|aaj)\b/i,
+    money: /\b(?:pay(?:ment|ments|ing|able)?|paid|fees?|money|upi|bank[\s-]+transfer|wire[\s-]+transfer|transfer\s+(?:money|funds)|gift[\s-]+cards?|crypto(?:currency)?|bitcoin|deposits?|refunds?|scholarships?|tuition|stipends?|certification|training[\s-]+charge|registration[\s-]+charge|account[\s-]+number|credit[\s-]+card|debit[\s-]+card|paise|paisa|rupaye)\b|₹\s*\d/i,
+    secret: /\b(?:otps?|passwords?|passcodes?|passphrases?|pins?|cvv|cvc|one[\s-]*time\s+(?:password|passcode|code)|verification[\s-]+code|security[\s-]+code|recovery[\s-]+code|login[\s-]+code|bank[\s-]+details|card[\s-]+details|aadhaar|pan[\s-]+card)\b/i,
+    link: /\b(?:click(?:\s+here)?|links?|https?:\/\/|www\.|bit\.ly\b|tinyurl\.com\b|(?:[a-z0-9-]+\.)+(?:com|org|net|edu|in|xyz|top|info)\b|tap\s+here|open\s+(?:the\s+)?attachment|download\s+(?:the\s+)?(?:app|file)|scan\s+(?:the\s+)?qr)\b/i,
+  };
+
   const message = document.querySelector('#message');
   const counter = document.querySelector('#message-counter');
   if (message && counter) {
     const radarCaption = document.querySelector('#radar-caption');
     const radarPreview = document.querySelector('#radar-preview');
-    // Simple local keyword hints, not a phishing verdict or a replacement for review.
-    const hintRules = {
-      urgency: /\b(?:urgent(?:ly)?|today|tonight|tomorrow|soon|immediate(?:ly)?|asap|deadline|expir(?:e|es|ed|ing|y)|suspend(?:ed|sion)?|blocked?|deactivat(?:e|ed|ion)|limited[\s-]+time|last[\s-]+chance|act[\s-]+now|right[\s-]+away|within\s+\d+\s+(?:minutes?|hours?|days?)|turant|jaldi|aaj)\b/i,
-      money: /\b(?:pay(?:ment|ments|ing|able)?|paid|fees?|money|upi|bank[\s-]+transfer|wire[\s-]+transfer|transfer\s+(?:money|funds)|gift[\s-]+cards?|crypto(?:currency)?|bitcoin|deposits?|refunds?|scholarships?|tuition|stipends?|certification|training[\s-]+charge|registration[\s-]+charge|account[\s-]+number|credit[\s-]+card|debit[\s-]+card|paise|paisa|rupaye)\b|₹\s*\d/i,
-      secret: /\b(?:otps?|passwords?|passcodes?|passphrases?|pins?|cvv|cvc|one[\s-]*time\s+(?:password|passcode|code)|verification[\s-]+code|security[\s-]+code|recovery[\s-]+code|login[\s-]+code|bank[\s-]+details|card[\s-]+details|aadhaar|pan[\s-]+card)\b/i,
-      link: /\b(?:click(?:\s+here)?|links?|https?:\/\/|www\.|bit\.ly\b|tinyurl\.com\b|(?:[a-z0-9-]+\.)+(?:com|org|net|edu|in|xyz|top|info)\b|tap\s+here|open\s+(?:the\s+)?attachment|download\s+(?:the\s+)?(?:app|file)|scan\s+(?:the\s+)?qr)\b/i,
-    };
     const radarHints = radarCaption ? document.querySelectorAll('[data-hint]') : [];
     const updateCount = () => {
       counter.textContent = `${message.value.length} / ${message.maxLength} characters`;
@@ -79,6 +80,23 @@ document.addEventListener('DOMContentLoaded', () => {
     message.addEventListener('input', updateCount);
     updateCount();
   }
+
+  // Mark hints with text nodes only; report text is never interpreted as HTML.
+  const adminHintPattern = new RegExp(Object.values(hintRules).map((rule) => rule.source).join('|'), 'gi');
+  document.querySelectorAll('.message-text').forEach((messageNode) => {
+    const text = messageNode.textContent;
+    const fragment = document.createDocumentFragment();
+    let previous = 0;
+    for (const match of text.matchAll(adminHintPattern)) {
+      fragment.append(document.createTextNode(text.slice(previous, match.index)));
+      const mark = document.createElement('mark');
+      mark.textContent = match[0];
+      fragment.append(mark);
+      previous = match.index + match[0].length;
+    }
+    fragment.append(document.createTextNode(text.slice(previous)));
+    messageNode.replaceChildren(fragment);
+  });
 
   document.querySelectorAll('.review-card form').forEach((form) => {
     const decision = form.querySelector('select[name="status"]');

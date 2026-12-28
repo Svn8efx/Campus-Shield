@@ -288,6 +288,11 @@ def awareness():
     return render_template('awareness.html')
 
 
+@app.errorhandler(404)
+def page_not_found(_error):
+    return render_template('404.html'), 404
+
+
 @app.route('/student/signup', methods=['GET', 'POST'])
 def student_signup():
     if request.method == 'POST':

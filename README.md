@@ -48,6 +48,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **Review reports** and mark them as pending, fraudulent or genuine.
 - **Write a separate public warning** for a fraudulent report. The original message isn't automatically published.
 - **Filter reports** by their review status.
+- **See report totals and keyword hints:** dashboard counts come from saved reports. Highlighted words are suggestions, not an automated scam verdict.
 - **Browse reports 20 at a time** while keeping the selected status filter.
 - **Remove a warning from public view** by changing its report back to pending or genuine.
 
@@ -262,7 +263,8 @@ Campus-Shield/
 │   ├── login.html            # Admin login
 │   ├── student_login.html    # Student sign-in
 │   ├── student_signup.html   # Student registration
-│   └── dashboard.html        # Admin report review
+│   ├── dashboard.html        # Admin report review
+│   └── 404.html              # Page-not-found design
 ├── public/static/            # CSS (including redesign.css), JavaScript and favicon
 ├── docs/screenshots/         # Banner and example screenshots in this README
 ├── test_app.py               # Backend workflow tests

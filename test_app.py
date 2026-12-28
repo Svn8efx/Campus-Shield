@@ -69,6 +69,12 @@ class CampusReporterTest(unittest.TestCase):
         with app.test_request_context('/'):
             self.assertIn('<title>CampusShield</title>', render_template('base.html'))
 
+    def test_custom_404_page_keeps_status_and_home_link(self):
+        response = self.client.get('/this-page-does-not-exist')
+        self.assertEqual(response.status_code, 404)
+        self.assertIn(b'This link leads nowhere.', response.data)
+        self.assertIn(b'Back to home', response.data)
+
     def test_awareness_cards_and_official_reporting_links(self):
         response = self.client.get('/awareness')
         self.assertEqual(response.status_code, 200)
@@ -235,11 +241,13 @@ class CampusReporterTest(unittest.TestCase):
     def test_review_publish_and_unpublish(self):
         self.submit('Private original message')
         self.assertNotIn(b'Private original message', self.client.get('/alerts').data)
+        self.assertNotIn(b'SCAM WARNING', self.client.get('/alerts').data)
         self.login()
         report_id = self.report_id()
         self.post_form(f'/admin/report/{report_id}', {'status': 'fraudulent', 'alert_text': 'Watch out for fake scholarship fees.'})
         alerts = self.client.get('/alerts').data
         self.assertIn(b'Watch out for fake scholarship fees.', alerts)
+        self.assertIn(b'SCAM WARNING', alerts)
         self.assertNotIn(b'Private original message', alerts)
         self.post_form(f'/admin/report/{report_id}', {'status': 'genuine', 'alert_text': 'old warning'})
         self.assertNotIn(b'Watch out for fake scholarship fees.', self.client.get('/alerts').data)
@@ -361,6 +369,9 @@ class CampusReporterTest(unittest.TestCase):
         self.login()
         first = self.client.get('/admin?status=pending').data
         self.assertEqual(first.count(b'class="review-card"'), 20)
+        self.assertIn(b'<strong>25</strong><span>Pending</span>', first)
+        self.assertIn(b'<strong>20</strong><span>Genuine</span>', first)
+        self.assertIn(b'<strong>0</strong><span>Fraudulent</span>', first)
         self.assertIn(b'Page 1 of 2', first)
         self.assertIn(b'status=pending&amp;page=2', first)
         second = self.client.get('/admin?status=pending&page=2').data

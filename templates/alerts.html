@@ -1,1 +1,18 @@
-{% extends 'base.html' %}{% block title %}Verified alerts · CampusShield{% endblock %}{% block content %}<section class="page-header"><div class="container"><div class="eyebrow">STAY ONE STEP AHEAD</div><h1>Verified campus alerts.</h1><p class="lead">Warnings reviewed and published by an administrator.</p></div></section><section class="container page-content">{% if alerts %}<div class="alert-grid">{% for alert in alerts %}<article class="alert-card"><span class="badge">VERIFIED ALERT</span><p class="preline">{{ alert.alert_text }}</p><small>Reviewed {{ alert.reviewed_at[:10] }}</small></article>{% endfor %}</div>{% else %}<div class="empty"><span>◇</span><div><strong>No verified alerts yet</strong><p>Check back after an administrator has reviewed reports.</p></div></div>{% endif %}</section>{% endblock %}
+{% extends 'base.html' %}{% block title %}Verified alerts · CampusShield{% endblock %}{% block content %}
+<section class="container alerts-page">
+  <p class="design-kicker">STAY ONE STEP AHEAD</p>
+  <h1>Verified campus alerts.</h1>
+  <p class="alerts-lead">Warnings reviewed and published by an administrator.</p>
+  {% if alerts %}
+  <div class="alerts-list">
+    {% for alert in alerts %}
+    <article class="alert-card verified-warning">
+      <span class="warning-stamp">⚠ SCAM WARNING</span>
+      <p class="preline">{{ alert.alert_text }}</p>
+      <small>Reviewed by an administrator{% if alert.reviewed_at %} · {{ alert.reviewed_at[:10] }}{% endif %}</small>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}<div class="empty"><span>◇</span><div><strong>No verified alerts yet</strong><p>Check back after an administrator has reviewed reports.</p></div></div>{% endif %}
+</section>
+{% endblock %}
