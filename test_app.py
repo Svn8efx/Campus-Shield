@@ -138,18 +138,18 @@ class CampusReporterTest(unittest.TestCase):
                 sess['csrf_token'] = 'test-token'
             return visitor.post(path, data={**data, 'csrf_token': 'test-token'})
         self.assertEqual(visitor.get('/student/signup').status_code, 200)
-        response = post('/student/signup', {'name': 'Anish Kumar', 'username': 'Student_One', 'password': 'a-strong-password-123', 'confirm_password': 'a-strong-password-123'})
+        response = post('/student/signup', {'name': 'Anish Kumar', 'username': 'Student_One', 'password': 'A-strong-password-123', 'confirm_password': 'A-strong-password-123'})
         self.assertEqual(response.status_code, 302)
         self.assertIn('/student/login', response.headers['Location'])
         with get_engine().connect() as connection:
             row = connection.execute(select(students).where(students.c.username == 'student_one')).mappings().one()
             self.assertEqual(connection.execute(select(student_profiles.c.name).where(student_profiles.c.student_id == row['id'])).scalar_one(), 'Anish Kumar')
-            self.assertNotEqual(row['password_hash'], 'a-strong-password-123')
+            self.assertNotEqual(row['password_hash'], 'A-strong-password-123')
             from werkzeug.security import check_password_hash
-            self.assertTrue(check_password_hash(row['password_hash'], 'a-strong-password-123'))
+            self.assertTrue(check_password_hash(row['password_hash'], 'A-strong-password-123'))
         self.assertEqual(visitor.get('/report').status_code, 302)
         self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'wrong'}).status_code, 401)
-        self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'a-strong-password-123'}).status_code, 302)
+        self.assertEqual(post('/student/login', {'username': 'STUDENT_ONE', 'password': 'A-strong-password-123'}).status_code, 302)
         report_page = visitor.get('/report')
         self.assertEqual(report_page.status_code, 200)
         self.assertIn(b'Hi, Anish Kumar!', report_page.data)
@@ -166,7 +166,7 @@ class CampusReporterTest(unittest.TestCase):
     def test_student_signup_validation_and_csrf(self):
         app.config['STUDENT_SIGNUP_LIMIT'] = 20
         visitor = app.test_client()
-        data = {'name': 'New Student', 'username': 'newstudent', 'password': 'a-good-password', 'confirm_password': 'a-good-password'}
+        data = {'name': 'New Student', 'username': 'newstudent', 'password': 'A-good-password1', 'confirm_password': 'A-good-password1'}
         self.assertEqual(visitor.post('/student/signup', data=data).status_code, 400)
         with visitor.session_transaction() as sess:
             sess['csrf_token'] = 'test-token'
@@ -180,6 +180,25 @@ class CampusReporterTest(unittest.TestCase):
         self.assertEqual(visitor.post('/student/signup', data={**base, 'username': 'EXISTING_STUDENT'}).status_code, 400)
         with get_engine().connect() as connection:
             self.assertEqual(len(connection.execute(select(students)).all()), 1)
+
+    def test_student_password_rules_and_existing_password_compatibility(self):
+        app.config['STUDENT_SIGNUP_LIMIT'] = 20
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'name': 'Test Student', 'username': 'new_student'}
+        for password in ['Abcdef1', 'abcdefg1', 'ABCDEFG1', 'Abcdefgh', 'A1' + 'x' * 255]:
+            with self.subTest(password=password):
+                response = visitor.post('/student/signup', data={**data, 'password': password, 'confirm_password': password})
+                self.assertEqual(response.status_code, 400)
+                self.assertIn(b'one uppercase letter', response.data)
+        response = visitor.post('/student/signup', data={**data, 'password': 'Abcdefg1', 'confirm_password': 'Abcdefg1'})
+        self.assertEqual(response.status_code, 302)
+        with get_engine().connect() as connection:
+            row = connection.execute(select(students).where(students.c.username == 'new_student')).mappings().one()
+            from werkzeug.security import check_password_hash
+            self.assertTrue(check_password_hash(row['password_hash'], 'Abcdefg1'))
+        self.assertEqual(visitor.post('/student/login', data={'csrf_token': 'test-token', 'username': 'existing_student', 'password': 'student-password-123'}).status_code, 302)
 
     def test_existing_student_greeting_falls_back_to_username(self):
         self.assertIn(b'Hi, existing_student!', self.client.get('/').data)
@@ -200,9 +219,9 @@ class CampusReporterTest(unittest.TestCase):
                 'password': 'short', 'confirm_password': 'short'}
         failed = visitor.post('/student/signup', data=data)
         self.assertIn(b'value="&lt;Student&gt;"', failed.data)
-        data.update(password='a-good-password', confirm_password='a-good-password')
+        data.update(password='A-good-password1', confirm_password='A-good-password1')
         self.assertEqual(visitor.post('/student/signup', data=data).status_code, 302)
-        self.assertEqual(visitor.post('/student/login', data={'csrf_token': 'test-token', 'username': 'newstudent', 'password': 'a-good-password'}).status_code, 302)
+        self.assertEqual(visitor.post('/student/login', data={'csrf_token': 'test-token', 'username': 'newstudent', 'password': 'A-good-password1'}).status_code, 302)
         page = visitor.get('/').data
         self.assertIn(b'Hi, &lt;Student&gt;!', page)
         self.assertNotIn(b'Hi, <Student>!', page)
@@ -223,7 +242,7 @@ class CampusReporterTest(unittest.TestCase):
         for _ in range(2):
             self.assertEqual(visitor.post('/student/login', data=login).status_code, 401)
         self.assertEqual(visitor.post('/student/login', data=login).status_code, 429)
-        signup = {'username': '!', 'password': 'a-good-password', 'confirm_password': 'a-good-password', 'csrf_token': 'test-token'}
+        signup = {'username': '!', 'password': 'A-good-password1', 'confirm_password': 'A-good-password1', 'csrf_token': 'test-token'}
         for _ in range(2):
             self.assertEqual(visitor.post('/student/signup', data=signup).status_code, 400)
         self.assertEqual(visitor.post('/student/signup', data=signup).status_code, 429)
@@ -356,7 +375,7 @@ class CampusReporterTest(unittest.TestCase):
             self.assertIn(b'My typed message', response.data)
             self.assertIn(b'example.invalid', response.data)
             self.assertIn(b'Keep my details', response.data)
-            self.assertIn(b'selected>SMS', response.data)
+            self.assertIn(b'value="SMS" checked', response.data)
             self.assertIn('Retry-After', response.headers)
             self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.21'}).status_code, 302)
         with get_engine().connect() as connection:

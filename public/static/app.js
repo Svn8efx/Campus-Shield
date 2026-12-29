@@ -23,9 +23,31 @@ document.addEventListener('DOMContentLoaded', () => {
       const show = field.type === 'password';
       field.type = show ? 'text' : 'password';
       button.setAttribute('aria-pressed', String(show));
-      button.textContent = show ? 'Hide password' : 'Show password';
+      const fieldName = field.id === 'confirm_password' ? 'confirmation password' : 'password';
+      button.setAttribute('aria-label', `${show ? 'Hide' : 'Show'} ${fieldName}`);
     });
   });
+  // Enhance the source choices while retaining normal radio buttons without JavaScript.
+  const picker = document.querySelector('.source-picker');
+  if (picker) {
+    const selected = picker.querySelector('#source-selected');
+    const options = picker.querySelectorAll('input[name="source"]');
+    picker.open = false;
+    options.forEach((option) => {
+      option.addEventListener('change', () => {
+        selected.textContent = option.value;
+        picker.open = false;
+        picker.querySelector('summary').focus();
+      });
+      option.addEventListener('invalid', () => { picker.open = true; });
+    });
+    picker.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && picker.open) {
+        picker.open = false;
+        picker.querySelector('summary').focus();
+      }
+    });
+  }
   const menuToggle = document.querySelector('.menu-toggle');
   const navigation = document.querySelector('#primary-nav');
   if (menuToggle && navigation) {

@@ -308,8 +308,10 @@ def student_signup():
             flash('Enter a name between 1 and 80 characters.', 'error')
         elif not re.fullmatch(r'[a-z0-9_]{3,32}', username):
             flash('Use 3–32 letters, numbers or underscores for your username.', 'error')
-        elif len(password) < 12 or len(password) > 256 or not password.strip():
-            flash('Choose a password between 12 and 256 characters.', 'error')
+        elif (len(password) < 8 or len(password) > 256 or
+              not re.search(r'[A-Z]', password) or not re.search(r'[a-z]', password) or
+              not re.search(r'[0-9]', password)):
+            flash('Use 8–256 characters with at least one uppercase letter, one lowercase letter and one number.', 'error')
         elif password != confirmation:
             flash('Your passwords do not match. Please try again.', 'error')
         else:

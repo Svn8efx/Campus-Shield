@@ -107,3 +107,18 @@
  .review-summary{padding:16px;min-height:60px}.review-body{padding:0 16px 20px}.verified-warning{padding:20px}.verified-warning p{font-size:17px}
  .not-found-page{padding-top:65px;padding-bottom:75px}.not-found-page .design-button{width:auto}
 }
+
+/* Password visibility and source picker */
+.password-field{position:relative}
+.form-card .password-field input{padding-right:58px}
+.password-field .password-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:10px;background:transparent;color:#177b5c;cursor:pointer}
+.password-field .password-toggle[hidden]{display:none}
+.password-field .password-toggle:hover{background:#e7f5e9}
+.password-field .password-toggle:focus-visible{outline:2px solid #177b5c;outline-offset:0}
+.password-toggle svg{width:22px;height:22px}.password-toggle .eye-slash{display:none}.password-toggle[aria-pressed="true"] .eye-slash{display:block}
+.source-label{display:block;font-weight:700;margin:16px 0 6px;font-size:13px}
+.source-picker{position:relative}.source-picker summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:51px;border:1px solid #9bb3a8;border-radius:12px;padding:13px;background:rgba(255,255,255,.8);font-size:16px;cursor:pointer;list-style:none}.source-picker summary::-webkit-details-marker{display:none}.source-picker summary svg{width:20px;height:20px;flex:none;transition:transform .2s}.source-picker[open] summary svg{transform:rotate(180deg)}
+.source-picker summary:focus-visible{outline:2px solid #177b5c;box-shadow:0 0 0 5px #c7eb94}
+.source-options{position:absolute;z-index:5;top:calc(100% + 8px);left:0;right:0;padding:7px;border:1px solid #c7ded0;border-radius:16px;background:rgba(246,252,247,.97);box-shadow:0 12px 28px #0d332b24;backdrop-filter:blur(12px)}
+.design-form.form-card .source-option{position:relative;display:block;margin:0;font-size:15px;font-weight:500;cursor:pointer}.design-form.form-card .source-option input{position:absolute;width:1px;height:1px;opacity:0;padding:0}.source-option span{display:block;padding:10px 13px;border-radius:10px}.source-option:hover span,.source-option input:focus-visible+span{background:#e0f2e3}.source-option input:focus-visible+span{outline:2px solid #177b5c}.source-option input:checked+span{background:#c7eb94;color:#0d332b;font-weight:700}
+html:not(.js-enabled) .source-options{position:static;margin-top:8px}

@@ -25,7 +25,7 @@ const warning = { required: false };
 const reviewForm = { querySelector: (selector) => selector.includes('select') ? decision : warning };
 const reportText = { textContent: '<script>safe</script> Urgent: pay today', replaceChildren(fragment) { this.children = fragment.children; } };
 const secondReport = { textContent: 'OTP needed', replaceChildren(fragment) { this.children = fragment.children; } };
-const fields = { password: { type: 'password' }, confirm_password: { type: 'password' } };
+const fields = { password: { id: 'password', type: 'password' }, confirm_password: { id: 'confirm_password', type: 'password' } };
 const toggles = Object.keys(fields).map((id) => ({
   hidden: true,
   attributes: { 'aria-controls': id, 'aria-pressed': 'false' },
@@ -63,11 +63,11 @@ toggles[0].click();
 assert.equal(fields.password.type, 'text');
 assert.equal(fields.confirm_password.type, 'password');
 assert.equal(toggles[0].attributes['aria-pressed'], 'true');
-assert.equal(toggles[0].textContent, 'Hide password');
+assert.equal(toggles[0].attributes['aria-label'], 'Hide password');
 toggles[0].click();
 assert.equal(fields.password.type, 'password');
 assert.equal(toggles[0].attributes['aria-pressed'], 'false');
-assert.equal(toggles[0].textContent, 'Show password');
+assert.equal(toggles[0].attributes['aria-label'], 'Show password');
 toggles[1].click();
 assert.equal(fields.confirm_password.type, 'text');
 assert.equal(counter.textContent, '2 / 5000 characters');

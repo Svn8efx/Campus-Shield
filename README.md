@@ -34,7 +34,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 
 ### For students
 
-- **Create an account and sign in:** enter your name, username and password before submitting a report. Passwords are stored as server-side hashes, and show/hide controls are available on password fields.
+- **Create an account and sign in:** enter your name, username and password before submitting a report. Passwords are stored as server-side hashes. New student passwords need at least 8 characters, including an uppercase letter, a lowercase letter and a number; an eye icon shows or hides password fields.
 - **A personal greeting:** signed-in students see their name in the navigation. Older accounts without a saved name see their username instead.
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
