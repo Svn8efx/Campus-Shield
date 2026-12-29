@@ -69,6 +69,21 @@ class CampusReporterTest(unittest.TestCase):
         with app.test_request_context('/'):
             self.assertIn('<title>CampusShield</title>', render_template('base.html'))
 
+    def test_header_profile_and_admin_navigation(self):
+        page = self.client.get('/').data
+        header = page.split(b'<header', 1)[1].split(b'</header>', 1)[0]
+        footer = page.split(b'<footer', 1)[1].split(b'</footer>', 1)[0]
+        self.assertIn(b'href="https://github.com/Svn8efx"', header)
+        self.assertIn(b'aria-label="Svn8efx on GitHub"', header)
+        self.assertIn(b'rel="noopener noreferrer"', header)
+        self.assertNotIn(b'href="/admin/login"', header)
+        self.assertIn(b'href="/admin/login"', footer)
+        self.assertEqual(self.client.get('/admin').status_code, 302)
+        self.login()
+        logged_in_header = self.client.get('/').data.split(b'<header', 1)[1].split(b'</header>', 1)[0]
+        self.assertIn(b'href="/admin"', logged_in_header)
+        self.assertIn(b'>Dashboard</a>', logged_in_header)
+
     def test_custom_404_page_keeps_status_and_home_link(self):
         response = self.client.get('/this-page-does-not-exist')
         self.assertEqual(response.status_code, 404)

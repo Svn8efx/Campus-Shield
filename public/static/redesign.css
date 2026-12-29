@@ -4,6 +4,10 @@
 .redesign h1,.redesign h2,.redesign h3,.redesign .brand{font-family:'Bricolage Grotesque',Manrope,Arial,sans-serif}
 .redesign .site-header{background:#0d332b;color:#fff;border-color:#ffffff1a}
 .redesign .brand-icon{background:#c7eb94;color:#0d332b}.redesign .brand-accent{color:#c7eb94}.redesign .brand small{color:#a8c6b7}
+.header-brand-group{display:flex;align-items:center;gap:4px;flex-shrink:0}
+.github-profile{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:50%;color:#c7eb94;transition:background .2s,color .2s}
+.github-profile svg{width:21px;height:21px}.github-profile:hover{background:#ffffff16;color:#fff}.github-profile:focus-visible{outline:3px solid #c7eb94;outline-offset:2px}
+@media(max-width:380px){.header-brand-group .brand{font-size:16px;gap:7px}.header-brand-group .brand-icon{width:32px;height:34px}.github-profile{width:36px}.redesign .menu-toggle{min-width:76px}}
 .redesign .nav-button{background:#c7eb94;color:#0d332b;border-radius:999px}.redesign .student-greeting{color:#c7eb94}
 .redesign .menu-toggle{border-color:#719687;background:transparent;color:#fff}.redesign .menu-icon span{background:currentColor}
 .redesign footer{background:#0d332b;border-color:#ffffff1a}
