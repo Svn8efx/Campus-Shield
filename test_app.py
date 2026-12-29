@@ -90,6 +90,18 @@ class CampusReporterTest(unittest.TestCase):
         self.assertIn(b'This link leads nowhere.', response.data)
         self.assertIn(b'Back to home', response.data)
 
+    def test_home_latest_alerts_use_warning_style_and_only_published_reports(self):
+        with get_engine().begin() as connection:
+            for i in range(4):
+                connection.execute(insert(reports).values(source='SMS', message='private', suspicious_link='', details='', status='fraudulent', alert_text=f'Example warning {i}', created_at='2026-01-01', reviewed_at=None))
+            connection.execute(insert(reports).values(source='SMS', message='unreviewed secret', suspicious_link='', details='', status='pending', alert_text='', created_at='2026-01-01'))
+        home = self.client.get('/').data
+        self.assertEqual(home.count(b'class="alert-card verified-warning"'), 3)
+        self.assertEqual(home.count(b'class="warning-stamp"'), 3)
+        self.assertNotIn(b'Example warning 0', home)
+        self.assertIn(b'Example warning 3', home)
+        self.assertNotIn(b'unreviewed secret', home)
+
     def test_awareness_cards_and_official_reporting_links(self):
         response = self.client.get('/awareness')
         self.assertEqual(response.status_code, 200)

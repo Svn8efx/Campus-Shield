@@ -12,6 +12,7 @@
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](#-built-with)
 [![Flask](https://img.shields.io/badge/Flask-25483A?style=flat-square&logo=flask&logoColor=white)](#-built-with)
 [![SQLite / MySQL](https://img.shields.io/badge/database-SQLite%20%2F%20MySQL-1572B6?style=flat-square)](#-built-with)
+[![Tests](https://github.com/Svn8efx/Campus-Shield/actions/workflows/tests.yml/badge.svg)](https://github.com/Svn8efx/Campus-Shield/actions/workflows/tests.yml)
 
 [**Visit CampusShield ↗**](https://project-mcy66.vercel.app/) · [How it works](#-how-does-it-work) · [Run it locally](#-run-it-on-your-computer)
 
@@ -37,7 +38,8 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **A personal greeting:** signed-in students see their name in the navigation. Older accounts without a saved name see their username instead.
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
-- **Read verified alerts:** see the warnings an administrator has chosen to publish.
+- **Read verified alerts:** see administrator-published warnings on the home page and alerts page, with a red scam-warning badge and border.
+- **Visit the developer’s GitHub:** use the GitHub icon beside the CampusShield name in the header.
 - **Learn the signs:** tap six interactive cards about pressure, unknown senders, links, OTPs and unusual fees. The page also links to Indian cybercrime reporting resources.
 - **Animated guidance:** the home page illustrates warning signs, and the report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.
 - **Use it on a phone:** a compact menu, responsive cards and touch-friendly controls make the site easier to navigate on smaller screens.
@@ -75,37 +77,37 @@ flowchart LR
 
 ## 📸 Preview
 
-The screenshots below show an earlier design using **invented example reports**. The current site has a refreshed animated design and asks students to sign in before reporting.
+These screenshots show the current design using **invented example reports and local test accounts**. No real submissions appear in the previews.
 
 <div align="center">
 
 <a href="docs/screenshots/landing.png"><img src="docs/screenshots/landing.png" alt="CampusShield home page" width="100%"></a>
 
-*1. The home page: a starting point for reporting a message or reading alerts.*
+*1. The home page: an animated message example, reporting links and the latest verified alerts.*
 
 <br>
 
 <a href="docs/screenshots/report.png"><img src="docs/screenshots/report.png" alt="CampusShield suspicious message reporting form" width="100%"></a>
 
-*2. The report form: signed-in students can describe a suspicious message.*
+*2. The report form and radar: signed-in students can describe a suspicious message.*
 
 <br>
 
 <a href="docs/screenshots/alerts.png"><img src="docs/screenshots/alerts.png" alt="CampusShield verified alerts page with an example warning" width="100%"></a>
 
-*3. Verified alerts: warnings are written and published by an administrator.*
+*3. Verified alerts: administrator-written warnings appear with a red border and scam-warning badge.*
 
 <br>
 
 <a href="docs/screenshots/awareness.png"><img src="docs/screenshots/awareness.png" alt="CampusShield phishing awareness page" width="100%"></a>
 
-*4. The awareness page: common signs of phishing.*
+*4. Stay informed: interactive safety cards and reporting resources.*
 
 <br>
 
 <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="CampusShield admin dashboard showing example reports" width="100%"></a>
 
-*5. The admin dashboard: review reports and decide what to publish.*
+*5. The admin dashboard: example reports, review controls and filters.*
 
 <br>
 
@@ -152,6 +154,8 @@ The Flask backend runs with the website on Vercel, and the live app uses Filess 
 - **More private counters:** the database stores a keyed hash of the visitor's IP instead of the raw address, and expired counter rows are removed during later requests.
 - **Small details:** the default browser tab title is CampusShield, and the existing CSRF protection remains in place.
 - **Student accounts:** reports require student sign-in, while alerts stay public. Passwords use Werkzeug's server-side password hashing.
+- **Consistent warning cards:** the home page’s latest alerts use the same red badge and border as the alerts page.
+- **Refreshed interface:** an animated home page, responsive mobile menu, awareness cards and a GitHub profile link in the header.
 
 These are basic protections; people on the same Wi-Fi may share a limit. See **Good to know** below for their limits and configuration.
 
@@ -242,7 +246,7 @@ You can open the live link in a mobile browser. CampusShield currently needs an 
 | **MySQL + SQLAlchemy + PyMySQL** | Optional external database for hosting |
 | **PyJWT + Werkzeug** | Admin session tokens and password hashing |
 | **Vercel + Filess MySQL** | Current live deployment and hosted database |
-| **Google Fonts** | Manrope and DM Sans, with local font fallbacks |
+| **Google Fonts** | Bricolage Grotesque, Manrope and DM Sans, with system font fallbacks |
 
 ---
 
@@ -267,6 +271,7 @@ Campus-Shield/
 │   └── 404.html              # Page-not-found design
 ├── public/static/            # CSS (including redesign.css), JavaScript and favicon
 ├── docs/screenshots/         # Banner and example screenshots in this README
+├── .github/workflows/        # GitHub Actions test workflow
 ├── test_app.py               # Backend workflow tests
 ├── test_frontend.js          # JavaScript helper checks
 └── DEPLOYMENT.md             # Hosting setup notes
@@ -290,6 +295,8 @@ If Node.js is installed, you can also check the JavaScript form helpers:
 node test_frontend.js
 ```
 
+GitHub Actions runs the Python and JavaScript tests automatically on every push. See the repository’s **Actions** tab for each run.
+
 ---
 
 ## 🌐 Deployment notes
@@ -298,7 +305,7 @@ The current website uses **Vercel for the Flask app** and an external **MySQL da
 
 For a hosted setup, configure `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY` and `JWT_SECRET_KEY` as private environment variables. Use different, long random values for the two signing keys and a TLS connection to the database. See [DEPLOYMENT.md](DEPLOYMENT.md) for more details.
 
-The existing Vercel project is connected to this GitHub repository, with `main` as the production branch. The current GitHub version was deployed to production manually after the connection was made. Future pushes to `main` are expected to trigger deployments automatically; this has not yet been verified with a subsequent push.
+The existing Vercel project is connected to this GitHub repository, with `main` as the production branch. A later push was verified to trigger an automatic deployment; check Vercel’s deployment status after each push to confirm it succeeded.
 
 ---
 
@@ -333,7 +340,7 @@ CampusShield is a college project built to explore web development, databases an
 - [ ] Stronger moderation, abuse protection and account management
 - [ ] Privacy, retention and security review before real-world use
 - [x] Connect the repository to the existing Vercel project
-- [ ] Verify automatic deployment after a new push
+- [x] Verify automatic deployment after a new push
 
 ---
 
