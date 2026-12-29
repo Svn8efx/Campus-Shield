@@ -39,6 +39,7 @@ app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=production,
+    PERMANENT_SESSION_LIFETIME=timedelta(days=60),
     MAX_CONTENT_LENGTH=32 * 1024,
     LOGIN_FAILURE_LIMIT=30,
     LOGIN_WINDOW_SECONDS=900,
@@ -423,10 +424,11 @@ def student_login():
     if request.method == 'POST':
         username = request.form.get('username', '').strip().lower()
         password = request.form.get('password', '')
+        remember = request.form.get('remember') == '1'
         window = app.config['STUDENT_AUTH_WINDOW_SECONDS']
         if rate_count(student_login_rate_limits, window) >= app.config['STUDENT_LOGIN_FAILURE_LIMIT']:
             flash('Too many sign-in attempts. Please wait a little and try again.', 'error')
-            return rate_limited_response('student_login.html', window, username=username)
+            return rate_limited_response('student_login.html', window, username=username, remember=remember)
         with get_engine().connect() as connection:
             query = select(students, func.coalesce(student_profiles.c.name, students.c.username).label('display_name')).select_from(
                 students.outerjoin(student_profiles, students.c.id == student_profiles.c.student_id)
@@ -440,20 +442,22 @@ def student_login():
                 connection.execute(delete(student_sessions).where(student_sessions.c.expires_at <= now))
                 if isinstance(old_token, str) and len(old_token) <= 64:
                     connection.execute(delete(student_sessions).where(student_sessions.c.id == old_token))
-                connection.execute(insert(student_sessions).values(id=token, student_id=student['id'], expires_at=now + 7200))
+                connection.execute(insert(student_sessions).values(id=token, student_id=student['id'], expires_at=now + (60 * 86400 if remember else 7200)))
             session['student_session_id'] = token
+            session.permanent = remember
             session.pop('csrf_token', None)
             flash(f"Hi, {student['display_name']}! You can now submit a report.", 'success')
             return redirect(url_for('report'))
         rate_count(student_login_rate_limits, window, increment=True)
         flash('Incorrect username or password.', 'error')
-        return render_template('student_login.html', username=username), 401
-    return render_template('student_login.html', username='')
+        return render_template('student_login.html', username=username, remember=remember), 401
+    return render_template('student_login.html', username='', remember=False)
 
 
 @app.route('/student/logout', methods=['POST'])
 def student_logout():
     token = session.pop('student_session_id', None)
+    session.permanent = False
     if isinstance(token, str) and len(token) <= 64:
         with get_engine().begin() as connection:
             connection.execute(delete(student_sessions).where(student_sessions.c.id == token))
@@ -482,9 +486,11 @@ def login():
                 connection.execute(insert(auth_sessions).values(id=token_id, admin_id=admin['id'], expires_at=int(expires.timestamp())))
             token = jwt.encode({'sub': str(admin['id']), 'iat': now, 'exp': expires, 'jti': token_id}, app.config['JWT_SECRET_KEY'], algorithm='HS256')
             student_token = session.get('student_session_id')
+            student_remembered = session.permanent
             session.clear()
             if student_token:
                 session['student_session_id'] = student_token
+                session.permanent = student_remembered
             flash('Welcome to the admin dashboard.', 'success')
             response = make_response(redirect(url_for('dashboard')))
             response.set_cookie('admin_token', token, max_age=7200, httponly=True, secure=production, samesite='Lax')
@@ -505,9 +511,11 @@ def logout():
     except (jwt.InvalidTokenError, KeyError):
         pass
     student_token = session.get('student_session_id')
+    student_remembered = session.permanent
     session.clear()
     if student_token:
         session['student_session_id'] = student_token
+        session.permanent = student_remembered
     flash('You have been logged out.', 'success')
     response = make_response(redirect(url_for('home')))
     response.delete_cookie('admin_token', secure=production, httponly=True, samesite='Lax')

@@ -251,6 +251,67 @@ class CampusReporterTest(unittest.TestCase):
         self.assertEqual(visitor.post('/student/signup', data=signup).status_code, 429)
         self.assertEqual(visitor.post('/student/logout', data={}).status_code, 400)
 
+    def test_student_login_default_and_remembered_session_expiry(self):
+        for remember, seconds in [(False, 7200), (True, 60 * 86400)]:
+            with self.subTest(remember=remember):
+                visitor = app.test_client()
+                with visitor.session_transaction() as sess:
+                    sess['csrf_token'] = 'test-token'
+                data = {'csrf_token': 'test-token', 'username': 'existing_student', 'password': 'student-password-123'}
+                if remember:
+                    data['remember'] = '1'
+                clock = int(time.time())
+                with patch('app.time', MagicMock(time=lambda: clock)):
+                    response = visitor.post('/student/login', data=data)
+                    self.assertEqual(response.status_code, 302)
+                    cookie = visitor.get_cookie(app.config['SESSION_COOKIE_NAME'])
+                    self.assertTrue(cookie.http_only)
+                    self.assertEqual(cookie.expires is not None, remember)
+                    with visitor.session_transaction() as sess:
+                        token = sess['student_session_id']
+                        self.assertEqual(sess.permanent, remember)
+                    with get_engine().connect() as connection:
+                        expiry = connection.execute(select(student_sessions.c.expires_at).where(student_sessions.c.id == token)).scalar_one()
+                    self.assertEqual(expiry, clock + seconds)
+                with patch('app.time', MagicMock(time=lambda: clock + seconds - 1)):
+                    self.assertEqual(visitor.get('/report').status_code, 200)
+                with patch('app.time', MagicMock(time=lambda: clock + seconds)):
+                    self.assertEqual(visitor.get('/report').status_code, 302)
+
+    def test_remembered_student_session_survives_admin_signin_and_logout(self):
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess: sess['csrf_token'] = 'test-token'
+        self.assertEqual(visitor.post('/student/login', data={'csrf_token': 'test-token', 'username': 'existing_student', 'password': 'student-password-123', 'remember': '1'}).status_code, 302)
+        with visitor.session_transaction() as sess:
+            token = sess['student_session_id']
+            self.assertTrue(sess.permanent)
+            sess['csrf_token'] = 'test-token'
+        self.assertEqual(visitor.post('/admin/login', data={'csrf_token': 'test-token', 'username': 'admin', 'password': 'example-password'}).status_code, 302)
+        with visitor.session_transaction() as sess:
+            self.assertTrue(sess.permanent)
+            self.assertEqual(sess['student_session_id'], token)
+            sess['csrf_token'] = 'test-token'
+        self.assertEqual(visitor.post('/admin/logout', data={'csrf_token': 'test-token'}).status_code, 302)
+        with visitor.session_transaction() as sess:
+            self.assertTrue(sess.permanent)
+            self.assertEqual(sess['student_session_id'], token)
+            sess['csrf_token'] = 'test-token'
+        old_cookie = visitor.get_cookie(app.config['SESSION_COOKIE_NAME']).value
+        self.assertEqual(visitor.post('/student/logout', data={'csrf_token': 'test-token'}).status_code, 302)
+        with get_engine().connect() as connection:
+            self.assertIsNone(connection.execute(select(student_sessions.c.id).where(student_sessions.c.id == token)).scalar_one_or_none())
+        visitor.set_cookie(app.config['SESSION_COOKIE_NAME'], old_cookie)
+        self.assertEqual(visitor.get('/report').status_code, 302)
+
+    def test_remember_checkbox_retained_after_bad_login(self):
+        page = self.client.get('/student/login').data
+        self.assertIn(b'Remember me for 60 days', page)
+        self.assertNotIn(b'value="1" checked', page)
+        with self.client.session_transaction() as sess: sess['csrf_token'] = 'test-token'
+        response = self.client.post('/student/login', data={'csrf_token': 'test-token', 'username': 'existing_student', 'password': 'wrong', 'remember': '1'})
+        self.assertEqual(response.status_code, 401)
+        self.assertIn(b'value="1" checked', response.data)
+
     def test_expired_student_session_cannot_report(self):
         from sqlalchemy import update
         with get_engine().begin() as connection:

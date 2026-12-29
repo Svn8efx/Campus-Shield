@@ -124,3 +124,8 @@
 html:not(.js-enabled) .source-options{position:static;margin-top:8px}
 
 .turnstile-wrap{margin-top:18px;max-width:100%;overflow-x:auto}
+
+/* Keep the sign-in preference compact alongside the password field. */
+.design-form.form-card .remember-option{display:flex;align-items:center;gap:10px;margin:16px 0 0;font-size:13px;cursor:pointer}
+.design-form.form-card .remember-option input{appearance:auto;width:18px;height:18px;flex:none;margin:0;padding:0;accent-color:#177b5c;cursor:pointer}
+.design-form.form-card .remember-option input:focus-visible{outline:2px solid #177b5c;outline-offset:3px;box-shadow:none}
