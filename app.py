@@ -1,10 +1,12 @@
 """CampusShield: Flask, SQLite/MySQL, and JWT admin authentication."""
 import hmac
 import ipaddress
+import json
 import os
 import re
 import secrets
 import ssl
+from urllib import parse, request as urlrequest
 
 import certifi
 import time
@@ -14,7 +16,7 @@ from pathlib import Path
 
 import jwt
 from flask import Flask, abort, flash, g, make_response, redirect, render_template, request, session, url_for
-from sqlalchemy import Column, Integer, MetaData, String, Table, Text, create_engine, delete, func, insert, select, update
+from sqlalchemy import Column, Index, Integer, MetaData, String, Table, Text, create_engine, delete, func, insert, select, update
 from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
@@ -22,7 +24,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder='public/static', static_url_path='/static')
-production = os.environ.get('APP_ENV') == 'production'
+production = os.environ.get('APP_ENV') == 'production' or os.environ.get('VERCEL_ENV') == 'production'
 secret = os.environ.get('SECRET_KEY')
 jwt_secret = os.environ.get('JWT_SECRET_KEY')
 database_url = os.environ.get('DATABASE_URL')
@@ -42,6 +44,14 @@ app.config.update(
     LOGIN_WINDOW_SECONDS=900,
     REPORT_POST_LIMIT=5,
     REPORT_WINDOW_SECONDS=900,
+    STUDENT_REPORT_SHORT_LIMIT=5,
+    STUDENT_REPORT_SHORT_WINDOW_SECONDS=900,
+    STUDENT_REPORT_DAILY_LIMIT=20,
+    STUDENT_REPORT_DAILY_WINDOW_SECONDS=86400,
+    TURNSTILE_REQUIRED=production or os.environ.get('TURNSTILE_ENABLED', '').lower() in ('1', 'true', 'yes'),
+    TURNSTILE_SITE_KEY=os.environ.get('TURNSTILE_SITE_KEY', ''),
+    TURNSTILE_SECRET_KEY=os.environ.get('TURNSTILE_SECRET_KEY', ''),
+    TURNSTILE_EXPECTED_HOSTNAME='project-mcy66.vercel.app' if production else '',
     DASHBOARD_PAGE_SIZE=20,
     STUDENT_LOGIN_FAILURE_LIMIT=10,
     STUDENT_SIGNUP_LIMIT=5,
@@ -94,6 +104,14 @@ report_rate_limits = Table('report_rate_limits', metadata,
     Column('visitor_hash', String(64), primary_key=True),
     Column('bucket', Integer, primary_key=True, index=True),
     Column('count', Integer, nullable=False))
+
+# Separate account buckets; only accepted reports consume this quota.
+student_report_rate_limits = Table('student_report_rate_limits', metadata,
+    Column('student_id', Integer, primary_key=True),
+    Column('window_seconds', Integer, primary_key=True),
+    Column('bucket', Integer, primary_key=True),
+    Column('count', Integer, nullable=False))
+Index('ix_student_report_window_bucket', student_report_rate_limits.c.window_seconds, student_report_rate_limits.c.bucket)
 
 _engine = None
 _engine_url = None
@@ -154,6 +172,72 @@ def rate_count(table, seconds, increment=False):
             connection.execute(statement)
         count = connection.execute(select(table.c.count).where(table.c.visitor_hash == key, table.c.bucket == bucket)).scalar_one_or_none()
     return count or 0
+
+
+
+class StudentReportLimitReached(Exception):
+    def __init__(self, seconds):
+        self.seconds = seconds
+
+
+def save_student_report(student_id, source, message, link, details):
+    """Atomically reserve both account quotas and save the report, or roll back all three."""
+    now = int(time.time())
+    windows = [(app.config['STUDENT_REPORT_SHORT_WINDOW_SECONDS'], app.config['STUDENT_REPORT_SHORT_LIMIT']),
+               (app.config['STUDENT_REPORT_DAILY_WINDOW_SECONDS'], app.config['STUDENT_REPORT_DAILY_LIMIT'])]
+    engine = get_engine()
+    # Expired counters are temporary bookkeeping; existing reports/accounts are never removed.
+    with engine.begin() as connection:
+        for seconds, _ in windows:
+            connection.execute(delete(student_report_rate_limits).where(
+                student_report_rate_limits.c.window_seconds == seconds,
+                student_report_rate_limits.c.bucket < now // seconds))
+    with engine.begin() as connection:
+        for seconds, limit in windows:
+            bucket = now // seconds
+            values = dict(student_id=student_id, window_seconds=seconds, bucket=bucket, count=1)
+            if engine.dialect.name == 'sqlite':
+                stmt = sqlite_insert(student_report_rate_limits).values(**values)
+                stmt = stmt.on_conflict_do_update(index_elements=['student_id', 'window_seconds', 'bucket'],
+                                                  set_={'count': student_report_rate_limits.c.count + 1})
+            else:
+                stmt = mysql_insert(student_report_rate_limits).values(**values)
+                stmt = stmt.on_duplicate_key_update(count=student_report_rate_limits.c.count + 1)
+            connection.execute(stmt)
+            count = connection.execute(select(student_report_rate_limits.c.count).where(
+                student_report_rate_limits.c.student_id == student_id,
+                student_report_rate_limits.c.window_seconds == seconds,
+                student_report_rate_limits.c.bucket == bucket)).scalar_one()
+            if count > limit:
+                raise StudentReportLimitReached(seconds)
+        connection.execute(insert(reports).values(source=source, message=message, suspicious_link=link,
+                           details=details, status='pending', alert_text='', created_at=public_time()))
+
+
+def turnstile_required():
+    # Environment markers cannot be overridden by a local-only opt-out.
+    return (production or os.environ.get('VERCEL_ENV') == 'production' or
+            app.config['TURNSTILE_REQUIRED'])
+
+
+def verify_turnstile(token):
+    """Verify a single-use token with Cloudflare; fail closed on any service error."""
+    site_key = app.config['TURNSTILE_SITE_KEY']
+    secret_key = app.config['TURNSTILE_SECRET_KEY']
+    if not site_key or not secret_key or not token or len(token) > 2048:
+        return False
+    payload = parse.urlencode({'secret': secret_key, 'response': token}).encode('utf-8')
+    req = urlrequest.Request('https://challenges.cloudflare.com/turnstile/v0/siteverify', data=payload)
+    try:
+        context = ssl.create_default_context(cafile=certifi.where())
+        with urlrequest.urlopen(req, timeout=5, context=context) as response:
+            result = json.loads(response.read(16385))
+        if not isinstance(result, dict) or result.get('success') is not True:
+            return False
+        hostname = app.config['TURNSTILE_EXPECTED_HOSTNAME']
+        return not hostname or result.get('hostname') == hostname
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def rate_limited_response(template, seconds, **context):
@@ -268,8 +352,11 @@ def report():
         if source not in ('WhatsApp', 'Email', 'SMS', 'Social media', 'Other') or not message or len(message) > 5000 or len(link) > 500 or len(details) > 2000:
             flash('Choose a source and enter a message of up to 5,000 characters. Check the other field limits too.', 'error')
             return render_template('report.html', form=request.form), 400
-        with get_engine().begin() as connection:
-            connection.execute(insert(reports).values(source=source, message=message, suspicious_link=link, details=details, status='pending', alert_text='', created_at=public_time()))
+        try:
+            save_student_report(current_student()['id'], source, message, link, details)
+        except StudentReportLimitReached as limited:
+            flash('Your account has reached its reporting limit. Please wait and try again; your text is still here.', 'error')
+            return rate_limited_response('report.html', limited.seconds, form=request.form)
         flash('Your report was submitted for review. Thank you for helping your campus stay aware.', 'success')
         return redirect(url_for('report'))
     return render_template('report.html', form={})
@@ -301,7 +388,7 @@ def student_signup():
         window = app.config['STUDENT_AUTH_WINDOW_SECONDS']
         if rate_count(student_signup_rate_limits, window, increment=True) > app.config['STUDENT_SIGNUP_LIMIT']:
             flash('Too many sign-up attempts. Please wait a little and try again.', 'error')
-            return rate_limited_response('student_signup.html', window, name=name, username=username)
+            return rate_limited_response('student_signup.html', window, name=name, username=username, turnstile_required=turnstile_required(), turnstile_site_key=app.config['TURNSTILE_SITE_KEY'])
         password = request.form.get('password', '')
         confirmation = request.form.get('confirm_password', '')
         if not name or len(name) > 80 or not all(char.isprintable() for char in name):
@@ -314,6 +401,8 @@ def student_signup():
             flash('Use 8–256 characters with at least one uppercase letter, one lowercase letter and one number.', 'error')
         elif password != confirmation:
             flash('Your passwords do not match. Please try again.', 'error')
+        elif turnstile_required() and not verify_turnstile(request.form.get('cf-turnstile-response', '')):
+            flash('Verification could not be completed. Please try again.', 'error')
         else:
             password_hash = generate_password_hash(password)
             try:
@@ -325,8 +414,8 @@ def student_signup():
             else:
                 flash('Your account is ready. Sign in to submit a report.', 'success')
                 return redirect(url_for('student_login'))
-        return render_template('student_signup.html', name=name, username=username), 400
-    return render_template('student_signup.html', name='', username='')
+        return render_template('student_signup.html', name=name, username=username, turnstile_required=turnstile_required(), turnstile_site_key=app.config['TURNSTILE_SITE_KEY']), 400
+    return render_template('student_signup.html', name='', username='', turnstile_required=turnstile_required(), turnstile_site_key=app.config['TURNSTILE_SITE_KEY'])
 
 
 @app.route('/student/login', methods=['GET', 'POST'])

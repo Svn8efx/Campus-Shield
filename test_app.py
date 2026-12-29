@@ -5,14 +5,14 @@ import time
 import unittest
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 _temp = tempfile.TemporaryDirectory()
 os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_posix()
 os.environ.pop('APP_ENV', None)
 from sqlalchemy import insert, select, text
 from werkzeug.security import generate_password_hash
-from app import app, get_engine, init_db, metadata, admins, reports, students, student_profiles, student_sessions, login_rate_limits, report_rate_limits, rate_count
+from app import app, get_engine, init_db, metadata, admins, reports, students, student_profiles, student_sessions, login_rate_limits, report_rate_limits, student_report_rate_limits, rate_count, save_student_report, StudentReportLimitReached, verify_turnstile
 
 
 class CampusReporterTest(unittest.TestCase):
@@ -20,7 +20,10 @@ class CampusReporterTest(unittest.TestCase):
         app.config['TESTING'] = True
         app.config.update(LOGIN_FAILURE_LIMIT=30, LOGIN_WINDOW_SECONDS=900,
                           REPORT_POST_LIMIT=5, REPORT_WINDOW_SECONDS=900, DASHBOARD_PAGE_SIZE=20,
-                          STUDENT_LOGIN_FAILURE_LIMIT=10, STUDENT_SIGNUP_LIMIT=5, STUDENT_AUTH_WINDOW_SECONDS=900)
+                          STUDENT_LOGIN_FAILURE_LIMIT=10, STUDENT_SIGNUP_LIMIT=5, STUDENT_AUTH_WINDOW_SECONDS=900,
+                          STUDENT_REPORT_SHORT_LIMIT=5, STUDENT_REPORT_SHORT_WINDOW_SECONDS=900,
+                          STUDENT_REPORT_DAILY_LIMIT=20, STUDENT_REPORT_DAILY_WINDOW_SECONDS=86400,
+                          TURNSTILE_REQUIRED=False, TURNSTILE_SITE_KEY='', TURNSTILE_SECRET_KEY='', TURNSTILE_EXPECTED_HOSTNAME='')
         metadata.drop_all(get_engine())
         init_db()
         with get_engine().begin() as connection:
@@ -362,6 +365,7 @@ class CampusReporterTest(unittest.TestCase):
             self.assertEqual(login_from('192.0.2.10', 'example-password').status_code, 302)
 
     def test_report_limit_keeps_all_fields_and_is_per_visitor(self):
+        app.config['STUDENT_REPORT_SHORT_LIMIT'] = 20
         clock = (int(time.time()) // 900 + 1) * 900 + 100
         with self.client.session_transaction() as sess:
             sess['csrf_token'] = 'test-token'
@@ -381,6 +385,110 @@ class CampusReporterTest(unittest.TestCase):
         with get_engine().connect() as connection:
             self.assertEqual(len(connection.execute(select(reports)).all()), 6)
             self.assertNotIn('192.0.2.20', str(connection.execute(select(report_rate_limits)).all()))
+
+    def test_account_limits_follow_student_across_ips_and_preserve_text(self):
+        clock = int(time.time()) // 86400 * 86400 + 1000
+        with self.client.session_transaction() as sess:
+            sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'source': 'SMS', 'message': 'Typed text',
+                'suspicious_link': 'example.invalid', 'details': 'More details'}
+        with get_engine().begin() as connection:
+            other = connection.execute(insert(students).values(username='other', password_hash='unused')).inserted_primary_key[0]
+            connection.execute(insert(student_sessions).values(id='other-session', student_id=other, expires_at=int(time.time()) + 7200))
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess:
+            sess['student_session_id'] = 'other-session'
+            sess['csrf_token'] = 'test-token'
+        with patch('app.time', MagicMock(time=lambda: clock)):
+            for i in range(5):
+                self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': f'192.0.2.{i+1}'}).status_code, 302)
+            blocked = self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.70'})
+            self.assertEqual(blocked.status_code, 429)
+            for text_value in [b'Typed text', b'example.invalid', b'More details', b'value="SMS" checked']:
+                self.assertIn(text_value, blocked.data)
+            self.assertEqual(blocked.headers['Retry-After'], str(900 - clock % 900))
+            self.assertEqual(visitor.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.71'}).status_code, 302)
+        with patch('app.time', MagicMock(time=lambda: clock + 900)):
+            self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '192.0.2.70'}).status_code, 302)
+
+    def test_daily_account_limit_and_fixed_utc_reset(self):
+        clock = int(time.time()) // 86400 * 86400 + 1000
+        with self.client.session_transaction() as sess: sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'source': 'SMS', 'message': 'Example'}
+        for batch in range(4):
+            with patch('app.time', MagicMock(time=lambda: clock + batch * 900)):
+                for i in range(5):
+                    self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': f'198.51.100.{i+1}'}).status_code, 302)
+        with patch('app.time', MagicMock(time=lambda: clock + 3600)):
+            result = self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '198.51.100.44'})
+            self.assertEqual(result.status_code, 429)
+            self.assertIn(b'Example', result.data)
+            self.assertEqual(result.headers['Retry-After'], str(86400 - (clock + 3600) % 86400))
+        with get_engine().connect() as connection:
+            self.assertEqual(len(connection.execute(select(reports)).all()), 20)
+            daily = connection.execute(select(student_report_rate_limits.c.count).where(student_report_rate_limits.c.window_seconds == 86400)).scalar_one()
+            self.assertEqual(daily, 20)
+        # Keep the fixture session valid while advancing to the next UTC day.
+        with get_engine().begin() as connection:
+            from sqlalchemy import update
+            connection.execute(update(student_sessions).where(student_sessions.c.id == 'fixture-session').values(expires_at=clock + 172800))
+        with patch('app.time', MagicMock(time=lambda: clock // 86400 * 86400 + 86401)):
+            self.assertEqual(self.client.post('/report', data=data, environ_overrides={'REMOTE_ADDR': '198.51.100.44'}).status_code, 302)
+
+    def test_account_limit_is_atomic_for_concurrent_requests(self):
+        with get_engine().connect() as connection:
+            student_id = connection.execute(select(students.c.id)).scalar_one()
+        def submit(_):
+            try:
+                save_student_report(student_id, 'SMS', 'Example', '', '')
+                return True
+            except StudentReportLimitReached:
+                return False
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            outcomes = list(pool.map(submit, range(20)))
+        self.assertEqual(sum(outcomes), 5)
+        with get_engine().connect() as connection:
+            self.assertEqual(len(connection.execute(select(reports)).all()), 5)
+            self.assertEqual(sorted(row.count for row in connection.execute(select(student_report_rate_limits))), [5, 5])
+
+    def test_turnstile_fails_closed_in_production_and_allows_local_opt_out(self):
+        app.config.update(STUDENT_SIGNUP_LIMIT=20, TURNSTILE_REQUIRED=False)
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess: sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'name': 'New Student', 'username': 'newstudent',
+                'password': 'Abcdefg1', 'confirm_password': 'Abcdefg1'}
+        with patch('app.production', True):
+            page = visitor.get('/student/signup')
+            self.assertIn(b'Verification is temporarily unavailable', page.data)
+            response = visitor.post('/student/signup', data=data)
+            self.assertEqual(response.status_code, 400)
+            self.assertIn(b'value="New Student"', response.data)
+            self.assertIn(b'value="newstudent"', response.data)
+            with get_engine().connect() as connection:
+                self.assertEqual(len(connection.execute(select(students)).all()), 1)
+        self.assertEqual(visitor.post('/student/signup', data=data).status_code, 302)
+
+    def test_turnstile_verification_and_hostname(self):
+        app.config.update(STUDENT_SIGNUP_LIMIT=20, TURNSTILE_REQUIRED=True,
+                          TURNSTILE_SITE_KEY='example-site-key', TURNSTILE_SECRET_KEY='example-secret',
+                          TURNSTILE_EXPECTED_HOSTNAME='project-mcy66.vercel.app')
+        visitor = app.test_client()
+        with visitor.session_transaction() as sess: sess['csrf_token'] = 'test-token'
+        data = {'csrf_token': 'test-token', 'name': 'New Student', 'username': 'newstudent',
+                'password': 'Abcdefg1', 'confirm_password': 'Abcdefg1', 'cf-turnstile-response': 'token'}
+        self.assertIn(b'class="cf-turnstile"', visitor.get('/student/signup').data)
+        for body in [b'{"success": false}', b'{"success": true, "hostname":"other.example"}', b'not-json']:
+            response = MagicMock(); response.__enter__.return_value.read.return_value = body
+            with patch('app.urlrequest.urlopen', return_value=response):
+                self.assertEqual(visitor.post('/student/signup', data=data).status_code, 400)
+        with patch('app.urlrequest.urlopen', side_effect=TimeoutError()):
+            self.assertEqual(visitor.post('/student/signup', data=data).status_code, 400)
+        response = MagicMock(); response.__enter__.return_value.read.return_value = b'{"success": true, "hostname":"project-mcy66.vercel.app"}'
+        with patch('app.urlrequest.urlopen', return_value=response) as mocked:
+            self.assertEqual(visitor.post('/student/signup', data=data).status_code, 302)
+            self.assertEqual(mocked.call_args.kwargs['timeout'], 5)
+        self.assertFalse(verify_turnstile(''))
+        self.assertFalse(verify_turnstile('x' * 2049))
 
     def test_forwarded_header_is_only_used_on_vercel(self):
         from app import visitor_hash

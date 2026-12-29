@@ -34,7 +34,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 
 ### For students
 
-- **Create an account and sign in:** enter your name, username and password before submitting a report. Passwords are stored as server-side hashes. New student passwords need at least 8 characters, including an uppercase letter, a lowercase letter and a number; an eye icon shows or hides password fields.
+- **Create an account and sign in:** enter your name, username and password before submitting a report. Production sign-up includes a Cloudflare Turnstile check. Passwords are stored as server-side hashes. New student passwords need at least 8 characters, including an uppercase letter, a lowercase letter and a number; an eye icon shows or hides password fields.
 - **A personal greeting:** signed-in students see their name in the navigation. Older accounts without a saved name see their username instead.
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
@@ -149,7 +149,8 @@ The Flask backend runs with the website on Vercel, and the live app uses Filess 
 ## 🛠️ Recent fixes and improvements
 
 - **Fairer admin login limit:** failed attempts are limited per visitor instead of sharing one global counter. Successful sign-ins don't add to the failure count.
-- **Report form protection:** the default limit is 5 report POST requests per visitor in a 15-minute fixed window. If the limit is reached, a friendly message appears and the form keeps its text.
+- **Report form protection:** the existing limit is 5 report POST requests per visitor in a 15-minute fixed window. Each account can also submit up to 5 accepted reports per 15 minutes and 20 per UTC day, even when its IP changes. A blocked form keeps its text.
+- **Turnstile at sign-up:** a free Cloudflare challenge is verified on the server in production to make automated account creation harder. It cannot guarantee that all sign-ups are genuine.
 - **Easier report review:** the dashboard loads 20 reports per page and keeps the selected status filter when moving between pages.
 - **More private counters:** the database stores a keyed hash of the visitor's IP instead of the raw address, and expired counter rows are removed during later requests.
 - **Small details:** the default browser tab title is CampusShield, and the existing CSRF protection remains in place.
@@ -287,7 +288,7 @@ Run the backend tests from the project folder:
 .\.venv\Scripts\python.exe -m unittest -v
 ```
 
-On macOS or Linux, with the virtual environment activated, use `python -m unittest -v`. The tests use a temporary SQLite database instead of your reports.
+On macOS or Linux, with the virtual environment activated, use `python -m unittest -v`. The tests use a temporary SQLite database instead of your reports, and mock Cloudflare verification.
 
 If Node.js is installed, you can also check the JavaScript form helpers:
 
@@ -303,7 +304,7 @@ GitHub Actions runs the Python and JavaScript tests automatically on every push.
 
 The current website uses **Vercel for the Flask app** and an external **MySQL database**. The files in `public/static/` are the single source of CSS, JavaScript and the favicon for both Flask and Vercel; their URLs remain under `/static/`. `pyproject.toml` configures the Vercel build to initialise missing database tables.
 
-For a hosted setup, configure `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY` and `JWT_SECRET_KEY` as private environment variables. Use different, long random values for the two signing keys and a TLS connection to the database. See [DEPLOYMENT.md](DEPLOYMENT.md) for more details.
+For a hosted setup, configure `APP_ENV=production`, `DATABASE_URL`, `SECRET_KEY`, `JWT_SECRET_KEY`, `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` as environment variables. Keep the Turnstile secret private; its site key is public. Use different, long random values for the two signing keys and a TLS connection to the database. See [DEPLOYMENT.md](DEPLOYMENT.md) for more details.
 
 The existing Vercel project is connected to this GitHub repository, with `main` as the production branch. A later push was verified to trigger an automatic deployment; check Vercel’s deployment status after each push to confirm it succeeded.
 
@@ -312,8 +313,9 @@ The existing Vercel project is connected to this GitHub repository, with `main` 
 ## 📝 Good to know
 
 - **Student accounts:** registration is open and does not verify college membership. There is no password-reset flow yet; a lost password cannot be recovered through the site. Student logins are required to report, but reports are not linked to student identities in the database.
-- **Request limits:** each visitor can make up to 5 report POST requests and 30 failed admin sign-ins per 15-minute fixed window. Invalid report submissions also count after CSRF validation. These defaults can be adjusted in `app.config` in `app.py`. Students sharing a public IP, such as a college Wi-Fi network, share a limit. The report form keeps its text when the limit is reached.
+- **Request limits:** each visitor can make up to 5 report POST requests and 30 failed admin sign-ins per 15-minute fixed window. Separately, each signed-in account can submit 5 accepted reports per 15-minute fixed window and 20 per UTC day, regardless of IP address. The account quotas and report are saved atomically. Fixed windows can permit bursts across boundaries. Invalid report submissions also count after CSRF validation. These defaults can be adjusted in `app.config` in `app.py`. Students sharing a public IP, such as a college Wi-Fi network, share a limit. The report form keeps its text when the limit is reached.
 - **How visitors are identified:** database counters use a keyed hash of the IP address, not the address itself. Vercel's forwarded IP is used only in the Vercel runtime; elsewhere the direct connection address is used. Expired counter rows are removed during later requests. Fixed windows and IP limits are basic protections and can be bypassed by distributed traffic; concurrent login requests may exceed the failure threshold briefly.
+- **Sign-up verification:** Turnstile is required in production; missing keys or a failed verification prevent sign-up with a retry message. Local development defaults to off and may enable the check using `TURNSTILE_ENABLED=1` and test keys. Existing accounts can still sign in.
 - **An administrator makes the decision.** The app does not scan links or automatically classify messages.
 - **Reports are stored on the server.** They are visible to signed-in administrators, while only separately written warnings are shown publicly.
 - **A report is not proof by itself.** Admins should independently check information before publishing a warning.

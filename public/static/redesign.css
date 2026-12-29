@@ -122,3 +122,5 @@
 .source-options{position:absolute;z-index:5;top:calc(100% + 8px);left:0;right:0;padding:7px;border:1px solid #c7ded0;border-radius:16px;background:rgba(246,252,247,.97);box-shadow:0 12px 28px #0d332b24;backdrop-filter:blur(12px)}
 .design-form.form-card .source-option{position:relative;display:block;margin:0;font-size:15px;font-weight:500;cursor:pointer}.design-form.form-card .source-option input{position:absolute;width:1px;height:1px;opacity:0;padding:0}.source-option span{display:block;padding:10px 13px;border-radius:10px}.source-option:hover span,.source-option input:focus-visible+span{background:#e0f2e3}.source-option input:focus-visible+span{outline:2px solid #177b5c}.source-option input:checked+span{background:#c7eb94;color:#0d332b;font-weight:700}
 html:not(.js-enabled) .source-options{position:static;margin-top:8px}
+
+.turnstile-wrap{margin-top:18px;max-width:100%;overflow-x:auto}
