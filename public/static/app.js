@@ -62,14 +62,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const text = scanCard.querySelector('.scan-message');
     const explanation = scanCard.querySelector('.scan-explanation');
     const verdict = scanCard.querySelector('.scan-verdict');
-    const controls = scanCard.querySelector('.scan-controls');
-    const pause = scanCard.querySelector('.scan-pause');
-    const next = scanCard.querySelector('.scan-next');
-    const status = scanCard.querySelector('.scan-status');
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let index = 0;
-    let paused = false;
-    const showNext = (manual) => {
+    const showNext = () => {
       index = (index + 1) % examples.length;
       const example = examples[index];
       let flag = 0;
@@ -83,27 +78,9 @@ document.addEventListener('DOMContentLoaded', () => {
       text.replaceChildren(...nodes);
       explanation.textContent = example.explanation;
       verdict.textContent = example.verdict;
-      if (manual) {
-        status.textContent = `Example ${index + 1} of ${examples.length}`;
-        // Restart the scan and highlights together after a manual change.
-        scanCard.classList.add('is-restarting');
-        void scanCard.offsetWidth;
-        scanCard.classList.remove('is-restarting');
-      }
     };
-    controls.hidden = false;
-    const updateMotion = () => { pause.hidden = motion.matches; };
-    updateMotion();
-    if (motion.addEventListener) motion.addEventListener('change', updateMotion);
     beam.addEventListener('animationiteration', (event) => {
-      if (event.animationName === 'scan-beam' && !paused && !motion.matches) showNext(false);
-    });
-    next.addEventListener('click', () => showNext(true));
-    pause.addEventListener('click', () => {
-      paused = !paused;
-      scanCard.classList.toggle('is-paused', paused);
-      pause.textContent = paused ? 'Play' : 'Pause';
-      pause.setAttribute('aria-pressed', String(paused));
+      if (event.animationName === 'scan-beam' && !motion.matches) showNext();
     });
   }
   const menuToggle = document.querySelector('.menu-toggle');
