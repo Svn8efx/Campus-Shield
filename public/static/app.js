@@ -48,6 +48,64 @@ document.addEventListener('DOMContentLoaded', () => {
       }
     });
   }
+  // Rotate invented examples with the existing scan animation. No user reports are used.
+  const scanCard = document.querySelector('.scan-card');
+  if (scanCard) {
+    const examples = [
+      { parts: [['Urgent!', 1], [' Your scholarship ', 0], ['expires today', 1], ['. Click here and ', 0], ['pay a fee', 1], [' to claim it.', 0]], explanation: 'Creates panic, sets a deadline, asks for money.', verdict: '3 warning signs. Check with the college first.' },
+      { parts: [['Final notice!', 1], [' Your exam result is ', 0], ['locked', 1], ['. ', 0], ['Share your OTP', 1], [' to view it.', 0]], explanation: 'Uses pressure, threatens access, asks for an OTP.', verdict: 'Never share an OTP. Verify with your college.' },
+      { parts: [['Get a ', 0], ['guaranteed job', 1], ['! Pay a ', 0], ['registration fee', 1], [' ', 0], ['today', 1], [' to secure your internship.', 0]], explanation: 'Promises a job, requests a fee, creates urgency.', verdict: 'Check the employer before paying any fee.' },
+      { parts: [['Account suspended', 1], ['. ', 0], ['Click this link', 1], [' and enter your ', 0], ['password', 1], [' to restore access.', 0]], explanation: 'Threatens your account, pushes a link, asks for a password.', verdict: 'Never enter passwords through an unknown link.' },
+      { parts: [['Act now!', 1], [' Your hostel room will be cancelled unless you ', 0], ['transfer money', 1], [' to a ', 0], ['personal UPI ID', 1], ['.', 0]], explanation: 'Creates urgency, threatens cancellation, requests a personal payment.', verdict: 'Confirm payment requests with your hostel office.' },
+    ];
+    const beam = scanCard.querySelector('.scan-beam');
+    const text = scanCard.querySelector('.scan-message');
+    const explanation = scanCard.querySelector('.scan-explanation');
+    const verdict = scanCard.querySelector('.scan-verdict');
+    const controls = scanCard.querySelector('.scan-controls');
+    const pause = scanCard.querySelector('.scan-pause');
+    const next = scanCard.querySelector('.scan-next');
+    const status = scanCard.querySelector('.scan-status');
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let index = 0;
+    let paused = false;
+    const showNext = (manual) => {
+      index = (index + 1) % examples.length;
+      const example = examples[index];
+      let flag = 0;
+      const nodes = example.parts.map(([part, warning]) => {
+        if (!warning) return document.createTextNode(part);
+        const span = document.createElement('span');
+        span.className = `scan-flag flag-${['one', 'two', 'three'][flag++]}`;
+        span.textContent = part;
+        return span;
+      });
+      text.replaceChildren(...nodes);
+      explanation.textContent = example.explanation;
+      verdict.textContent = example.verdict;
+      if (manual) {
+        status.textContent = `Example ${index + 1} of ${examples.length}`;
+        // Restart the scan and highlights together after a manual change.
+        scanCard.classList.add('is-restarting');
+        void scanCard.offsetWidth;
+        scanCard.classList.remove('is-restarting');
+      }
+    };
+    controls.hidden = false;
+    const updateMotion = () => { pause.hidden = motion.matches; };
+    updateMotion();
+    if (motion.addEventListener) motion.addEventListener('change', updateMotion);
+    beam.addEventListener('animationiteration', (event) => {
+      if (event.animationName === 'scan-beam' && !paused && !motion.matches) showNext(false);
+    });
+    next.addEventListener('click', () => showNext(true));
+    pause.addEventListener('click', () => {
+      paused = !paused;
+      scanCard.classList.toggle('is-paused', paused);
+      pause.textContent = paused ? 'Play' : 'Pause';
+      pause.setAttribute('aria-pressed', String(paused));
+    });
+  }
   const menuToggle = document.querySelector('.menu-toggle');
   const navigation = document.querySelector('#primary-nav');
   if (menuToggle && navigation) {

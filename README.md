@@ -42,7 +42,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **Read verified alerts:** see administrator-published warnings on the home page and alerts page, with a red scam-warning badge and border.
 - **Visit the developer’s GitHub:** use the GitHub icon beside the CampusShield name in the header.
 - **Learn the signs:** tap six interactive cards about pressure, unknown senders, links, OTPs and unusual fees. The page also links to Indian cybercrime reporting resources.
-- **Animated guidance:** the home page illustrates warning signs, and the report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.
+- **Animated guidance:** the home page cycles through fictional scam examples with highlighted warning signs; use Pause or Next example to control them. The report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.
 - **Use it on a phone:** a compact menu, responsive cards and touch-friendly controls make the site easier to navigate on smaller screens.
 
 ### For administrators

@@ -33,10 +33,26 @@ const toggles = Object.keys(fields).map((id) => ({
   setAttribute(name, value) { this.attributes[name] = value; },
   addEventListener(name, cb) { if (name === 'click') this.click = cb; },
 }));
+const scanBeam = { addEventListener(name, cb) { if (name === 'animationiteration') this.iterate = cb; } };
+const scanMessage = { replaceChildren(...nodes) { this.children = nodes; } };
+const scanExplanation = { textContent: '' };
+const scanVerdict = { textContent: '' };
+const scanControls = { hidden: true };
+const scanStatus = { textContent: '' };
+const scanPause = { hidden: false, setAttribute(name, value) { this[name] = value; }, addEventListener(_name, cb) { this.click = cb; } };
+const scanNext = { addEventListener(_name, cb) { this.click = cb; } };
+const scanElements = {'.scan-beam': scanBeam, '.scan-message': scanMessage, '.scan-explanation': scanExplanation, '.scan-verdict': scanVerdict, '.scan-controls': scanControls, '.scan-pause': scanPause, '.scan-next': scanNext, '.scan-status': scanStatus};
+const scanClasses = new Set();
+const scanCard = { querySelector(selector) { return scanElements[selector]; }, classList: {
+  add(name) { scanClasses.add(name); }, remove(name) { scanClasses.delete(name); },
+  toggle(name, state) { if (state) scanClasses.add(name); else scanClasses.delete(name); },
+} };
+const reducedMotion = { matches: false, addEventListener(_name, cb) { this.change = cb; } };
+global.window = { matchMedia: () => reducedMotion };
 global.document = {
   documentElement: { classList: { add: () => {} } },
   addEventListener: (name, cb) => { if (name === 'DOMContentLoaded') cb(); },
-  querySelector: (selector) => selector === '#message' ? message : selector === '#message-counter' ? counter : selector === '#radar-caption' ? radarCaption : selector === '#radar-preview' ? radarPreview : null,
+  querySelector: (selector) => selector === '.scan-card' ? scanCard : selector === '#message' ? message : selector === '#message-counter' ? counter : selector === '#radar-caption' ? radarCaption : selector === '#radar-preview' ? radarPreview : null,
   querySelectorAll: (selector) => selector === '.password-toggle' ? toggles : selector === '[data-hint]' ? hints : selector === '[data-awareness-card]' ? [awarenessCard] : selector === '.message-text' ? [reportText, secondReport] : [reviewForm],
   getElementById: (id) => fields[id],
   createDocumentFragment: () => ({ children: [], append(node) { this.children.push(node); } }),
@@ -44,6 +60,30 @@ global.document = {
   createElement: (tag) => ({ type: tag, textContent: '' }),
 };
 require('./public/static/app.js');
+assert.equal(scanControls.hidden, false);
+scanBeam.iterate({ animationName: 'scan-beam' });
+assert.match(scanMessage.children.map(node => node.textContent).join(''), /exam result/);
+assert.equal(scanMessage.children.filter(node => node.className && node.className.includes('scan-flag')).length, 3);
+assert.match(scanExplanation.textContent, /OTP/);
+scanPause.click();
+assert.equal(scanPause['aria-pressed'], 'true');
+assert.equal(scanPause.textContent, 'Play');
+const pausedExample = scanExplanation.textContent;
+scanBeam.iterate({ animationName: 'scan-beam' });
+assert.equal(scanExplanation.textContent, pausedExample);
+scanNext.click();
+assert.match(scanMessage.children.map(node => node.textContent).join(''), /internship/);
+assert.equal(scanStatus.textContent, 'Example 3 of 5');
+scanPause.click();
+assert.equal(scanPause['aria-pressed'], 'false');
+reducedMotion.matches = true;
+reducedMotion.change();
+assert.equal(scanPause.hidden, true);
+const reducedExample = scanExplanation.textContent;
+scanBeam.iterate({ animationName: 'scan-beam' });
+assert.equal(scanExplanation.textContent, reducedExample);
+scanNext.click();
+assert.match(scanMessage.children.map(node => node.textContent).join(''), /password/);
 assert.equal(reportText.children.map((node) => node.textContent).join(''), reportText.textContent);
 assert.deepEqual(reportText.children.filter((node) => node.type === 'mark').map((node) => node.textContent), ['Urgent', 'pay', 'today']);
 assert.equal(reportText.children[0].textContent, '<script>safe</script> ');
