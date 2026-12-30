@@ -273,15 +273,21 @@ Campus-Shield/
 │   └── 404.html              # Page-not-found design
 ├── public/static/            # CSS (including redesign.css), JavaScript and favicon
 ├── docs/screenshots/         # Banner and example screenshots in this README
+├── database/
+│   ├── demo.db               # Fictional SQLite reports; all account tables empty
+│   └── README.md             # Database diagram and table guide
 ├── .github/workflows/        # GitHub Actions test workflow
 ├── test_app.py               # Backend workflow tests
 ├── test_frontend.js          # JavaScript helper checks
+├── TEST_RESULTS.md           # Recorded local test run
 └── DEPLOYMENT.md             # Hosting setup notes
 ```
 
 ---
 
 ## 🧪 Tests
+
+See the [recorded local test results](TEST_RESULTS.md), the [database diagram and table guide](database/README.md), and the [fictional SQLite demo database](database/demo.db). The demo contains no accounts, sessions or real submissions.
 
 Run the backend tests from the project folder:
 
@@ -321,7 +327,7 @@ The existing Vercel project is connected to this GitHub repository, with `main` 
 - **Reports are stored on the server.** They are visible to signed-in administrators, while only separately written warnings are shown publicly.
 - **A report is not proof by itself.** Admins should independently check information before publishing a warning.
 - **This is a student prototype.** Review security, privacy, retention, backups and college approval before collecting real reports.
-- **Keep secrets out of Git.** Don't commit database files, environment variables, passwords, signing keys or actual student submissions.
+- **Keep secrets out of Git.** Don't commit real database files, environment variables, passwords, signing keys or actual student submissions. `database/demo.db` is the intentionally shareable fictional example; Git ignores `*.db`, so it must be added explicitly with `git add -f database/demo.db`.
 - **Free hosting has limits.** The live database and hosting plans have usage and storage limits, so check their current terms before relying on them.
 
 ---
