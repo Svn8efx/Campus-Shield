@@ -12,7 +12,7 @@ os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_po
 os.environ.pop('APP_ENV', None)
 from sqlalchemy import insert, select, text
 from werkzeug.security import generate_password_hash
-from app import app, get_engine, init_db, metadata, admins, reports, students, student_profiles, student_sessions, login_rate_limits, report_rate_limits, student_report_rate_limits, rate_count, save_student_report, StudentReportLimitReached, verify_turnstile
+from app import app, get_engine, init_db, metadata, admins, reports, alert_details, students, student_profiles, student_sessions, login_rate_limits, report_rate_limits, student_report_rate_limits, rate_count, save_student_report, StudentReportLimitReached, verify_turnstile
 
 
 class CampusReporterTest(unittest.TestCase):
@@ -96,7 +96,8 @@ class CampusReporterTest(unittest.TestCase):
     def test_home_latest_alerts_use_warning_style_and_only_published_reports(self):
         with get_engine().begin() as connection:
             for i in range(4):
-                connection.execute(insert(reports).values(source='SMS', message='private', suspicious_link='', details='', status='fraudulent', alert_text=f'Example warning {i}', created_at='2026-01-01', reviewed_at=None))
+                new_id = connection.execute(insert(reports).values(source='SMS', message='private', suspicious_link='', details='', status='fraudulent', alert_text=f'Example warning {i}', created_at='2026-01-01', reviewed_at=None)).inserted_primary_key[0]
+                connection.execute(insert(alert_details).values(report_id=new_id, title=f'Alert {i}'))
             connection.execute(insert(reports).values(source='SMS', message='unreviewed secret', suspicious_link='', details='', status='pending', alert_text='', created_at='2026-01-01'))
         home = self.client.get('/').data
         self.assertEqual(home.count(b'class="alert-card verified-warning"'), 3)
@@ -354,7 +355,7 @@ class CampusReporterTest(unittest.TestCase):
         self.assertNotIn(b'SCAM WARNING', self.client.get('/alerts').data)
         self.login()
         report_id = self.report_id()
-        self.post_form(f'/admin/report/{report_id}', {'status': 'fraudulent', 'alert_text': 'Watch out for fake scholarship fees.'})
+        self.post_form(f'/admin/report/{report_id}', {'status': 'fraudulent', 'alert_text': 'Watch out for fake scholarship fees.', 'public_title': 'Scholarship scam'})
         alerts = self.client.get('/alerts').data
         self.assertIn(b'Watch out for fake scholarship fees.', alerts)
         self.assertIn(b'SCAM WARNING', alerts)
@@ -377,10 +378,58 @@ class CampusReporterTest(unittest.TestCase):
         page = self.client.get('/admin').data
         self.assertNotIn(b'<script>alert(1)</script>', page)
         self.assertIn(b'&lt;script&gt;', page)
-        self.post_form(f'/admin/report/{self.report_id()}', {'status': 'fraudulent', 'alert_text': '<script>alert(1)</script>'})
+        self.post_form(f'/admin/report/{self.report_id()}', {'status': 'fraudulent', 'alert_text': '<script>alert(1)</script>', 'public_title': 'Warning'})
         alerts = self.client.get('/alerts').data
         self.assertNotIn(b'<script>alert(1)</script>', alerts)
         self.assertIn(b'&lt;script&gt;', alerts)
+
+    def test_detailed_alert_keeps_reports_private_and_links_as_text(self):
+        self.submit('private reporter and secret')
+        self.login()
+        report_id = self.report_id()
+        form = {'status': 'fraudulent', 'alert_text': 'Beware of fake fees.',
+                'public_title': 'Fake fee alert', 'public_channel': 'SMS',
+                'public_claimed_sender': 'College office', 'public_sender': '+1 555 0100',
+                'public_message': 'Pay at https://scam.invalid/pay <script>bad()</script>',
+                'public_warning_signs': 'Urgency\nUnexpected fee', 'public_advice': 'Contact your college directly.',
+                'public_source_note': 'External example, not a confirmed local incident.'}
+        self.assertEqual(self.post_form(f'/admin/report/{report_id}', form).status_code, 200)
+        response = self.client.get(f'/alerts/{report_id}')
+        self.assertEqual(response.status_code, 200)
+        page = response.data
+        self.assertIn(b'Fake fee alert', page)
+        self.assertIn(b'+1 555 0100', page)
+        self.assertIn(b'https://scam.invalid/pay', page)
+        self.assertNotIn(b'href="https://scam.invalid/pay"', page)
+        self.assertNotIn(b'<script>bad()</script>', page)
+        self.assertIn(b'&lt;script&gt;bad()', page)
+        self.assertNotIn(b'private reporter and secret', page)
+        self.post_form(f'/admin/report/{report_id}', {'status': 'pending'})
+        self.assertEqual(self.client.get(f'/alerts/{report_id}').status_code, 404)
+
+    def test_legacy_alert_hidden_without_deleting_report(self):
+        with get_engine().begin() as connection:
+            report_id = connection.execute(insert(reports).values(source='SMS', message='Original private report',
+                suspicious_link='', details='', status='fraudulent', alert_text='Old short alert', created_at='2026-01-01')).inserted_primary_key[0]
+        self.assertNotIn(b'Old short alert', self.client.get('/alerts').data)
+        self.assertNotIn(b'Old short alert', self.client.get('/').data)
+        self.assertEqual(self.client.get(f'/alerts/{report_id}').status_code, 404)
+        with get_engine().connect() as connection:
+            self.assertEqual(connection.execute(select(reports.c.message).where(reports.c.id == report_id)).scalar_one(), 'Original private report')
+        self.login()
+        dashboard = self.client.get('/admin').data
+        self.assertIn(b'Original private report', dashboard)
+        self.assertNotIn(b'name="public_message" maxlength="5000">Original private report', dashboard)
+
+    def test_detailed_alert_requires_title_and_enforces_lengths(self):
+        self.submit()
+        self.login()
+        report_id = self.report_id()
+        self.post_form(f'/admin/report/{report_id}', {'status': 'fraudulent', 'alert_text': 'Warning'})
+        with get_engine().connect() as connection:
+            self.assertEqual(connection.execute(select(reports.c.status)).scalar_one(), 'pending')
+        result = self.post_form(f'/admin/report/{report_id}', {'status': 'fraudulent', 'alert_text': 'Warning', 'public_title': 'x' * 201})
+        self.assertEqual(result.status_code, 400)
 
     def test_jwt_cookie_and_logout_revocation(self):
         self.assertIn(b'Incorrect username or password', self.post_form('/admin/login', {'username': 'admin', 'password': 'wrong-password'}).data)

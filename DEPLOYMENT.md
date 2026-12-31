@@ -56,3 +56,7 @@ Choose a username and password when prompted. Password characters are intentiona
 ## Before real use
 
 This is a student prototype. Use invented messages for demonstrations. Arrange a security and privacy review, retention policy, access control review, backups, institutional permission and abuse protection before collecting real reports.
+
+## Detailed alert rollout
+
+The build must run `flask init-db` with access to the production database and permission to create the new `alert_details` table. No existing report or account is deleted. Previously published short-only alerts will be hidden until an admin adds a public title and saves each one in the new format. Source and suspicious links are plain text. Review every field for reporter privacy and identify external or illustrative cases accurately. Test publication and unpublication with fictional data before using real reports.

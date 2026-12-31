@@ -74,6 +74,17 @@ reports = Table('reports', metadata,
     Column('alert_text', Text, nullable=False, default=''),
     Column('created_at', String(32), nullable=False),
     Column('reviewed_at', String(32)))
+# Public details are separately authored by an administrator; submitted reports stay private.
+alert_details = Table('alert_details', metadata,
+    Column('report_id', Integer, primary_key=True),
+    Column('title', String(200), nullable=False),
+    Column('channel', String(80), nullable=False, default=''),
+    Column('claimed_sender', String(200), nullable=False, default=''),
+    Column('sender', String(500), nullable=False, default=''),
+    Column('message', Text, nullable=False, default=''),
+    Column('warning_signs', Text, nullable=False, default=''),
+    Column('advice', Text, nullable=False, default=''),
+    Column('source_note', Text, nullable=False, default=''))
 auth_sessions = Table('auth_sessions', metadata,
     Column('id', String(64), primary_key=True),
     Column('admin_id', Integer, nullable=False, index=True),
@@ -332,7 +343,7 @@ def security_headers(response):
 
 @app.route('/')
 def home():
-    query = select(reports.c.alert_text, reports.c.reviewed_at).where(reports.c.status == 'fraudulent', reports.c.alert_text != '').order_by(reports.c.id.desc()).limit(3)
+    query = select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at, alert_details.c.title, alert_details.c.channel).select_from(reports.join(alert_details, reports.c.id == alert_details.c.report_id)).where(reports.c.status == 'fraudulent', reports.c.alert_text != '').order_by(reports.c.id.desc()).limit(3)
     with get_engine().connect() as connection:
         latest = connection.execute(query).mappings().all()
     return render_template('home.html', latest=latest)
@@ -365,10 +376,22 @@ def report():
 
 @app.route('/alerts')
 def alerts():
-    query = select(reports.c.alert_text, reports.c.reviewed_at).where(reports.c.status == 'fraudulent', reports.c.alert_text != '').order_by(reports.c.id.desc())
+    query = select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at, alert_details.c.title, alert_details.c.channel).select_from(reports.join(alert_details, reports.c.id == alert_details.c.report_id)).where(reports.c.status == 'fraudulent', reports.c.alert_text != '').order_by(reports.c.id.desc())
     with get_engine().connect() as connection:
         items = connection.execute(query).mappings().all()
     return render_template('alerts.html', alerts=items)
+
+
+@app.route('/alerts/<int:report_id>')
+def alert_detail(report_id):
+    query = (select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at, alert_details)
+             .select_from(reports.join(alert_details, reports.c.id == alert_details.c.report_id))
+             .where(reports.c.id == report_id, reports.c.status == 'fraudulent', reports.c.alert_text != ''))
+    with get_engine().connect() as connection:
+        item = connection.execute(query).mappings().first()
+    if item is None:
+        abort(404)
+    return render_template('alert_detail.html', alert=item)
 
 
 @app.route('/awareness')
@@ -541,7 +564,7 @@ def dashboard():
         total = connection.execute(select(func.count()).select_from(reports).where(condition)).scalar_one()
         pages = max(1, (total + per_page - 1) // per_page)
         page = min(page, pages)
-        query = select(reports).where(condition).order_by(reports.c.id.desc()).limit(per_page).offset((page - 1) * per_page)
+        query = select(reports, *[c.label('public_' + c.name) for c in alert_details.c if c.name != 'report_id']).select_from(reports.outerjoin(alert_details, reports.c.id == alert_details.c.report_id)).where(condition).order_by(reports.c.id.desc()).limit(per_page).offset((page - 1) * per_page)
         page_reports = connection.execute(query).mappings().all()
     return render_template('dashboard.html', reports=page_reports, counts=counts, selected=status, page=page, pages=pages)
 
@@ -551,6 +574,11 @@ def dashboard():
 def review(report_id):
     status = request.form.get('status', '')
     alert_text = request.form.get('alert_text', '').strip()
+    limits = {'title': 200, 'channel': 80, 'claimed_sender': 200, 'sender': 500,
+              'message': 5000, 'warning_signs': 2000, 'advice': 2000, 'source_note': 1000}
+    public_details = {name: request.form.get('public_' + name, '').strip() for name in limits}
+    if any(len(public_details[name]) > limit for name, limit in limits.items()):
+        abort(400)
     selected = request.form.get('filter', 'all')
     selected = selected if selected in ('all', 'pending', 'fraudulent', 'genuine') else 'all'
     page = request.form.get('page', '1')
@@ -558,14 +586,23 @@ def review(report_id):
     if status not in ('pending', 'fraudulent', 'genuine') or len(alert_text) > 1000:
         abort(400)
     if status == 'fraudulent' and not alert_text:
-        flash('Write a public warning before marking a report fraudulent. Do not include personal information or clickable links.', 'error')
+        flash('Write a public warning before marking a report fraudulent. Remove reporter information and keep suspicious links as text.', 'error')
+        return redirect(destination)
+    if status == 'fraudulent' and not public_details['title']:
+        flash('Add a public title before publishing the detailed alert.', 'error')
         return redirect(destination)
     if status != 'fraudulent':
         alert_text = ''
     with get_engine().begin() as connection:
         result = connection.execute(update(reports).where(reports.c.id == report_id).values(status=status, alert_text=alert_text, reviewed_at=public_time()))
-    if not result.rowcount:
-        abort(404)
+        if not result.rowcount:
+            abort(404)
+        if status == 'fraudulent':
+            exists = connection.execute(select(alert_details.c.report_id).where(alert_details.c.report_id == report_id)).first()
+            if exists:
+                connection.execute(update(alert_details).where(alert_details.c.report_id == report_id).values(**public_details))
+            else:
+                connection.execute(insert(alert_details).values(report_id=report_id, **public_details))
     flash('Report updated.', 'success')
     return redirect(destination)
 

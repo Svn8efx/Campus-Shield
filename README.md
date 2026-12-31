@@ -39,7 +39,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **A personal greeting:** signed-in students see their name in the navigation. Older accounts without a saved name see their username instead.
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
-- **Read verified alerts:** see administrator-published warnings on the home page and alerts page, with a red scam-warning badge and border.
+- **Read verified alerts:** open a warning to see the reported message, suspicious sender or link as plain text, warning signs, advice and source context. Admins write every public field separately; submitted reports are never published automatically.
 - **Visit the developer’s GitHub:** use the GitHub icon beside the CampusShield name in the header.
 - **Learn the signs:** tap six interactive cards about pressure, unknown senders, links, OTPs and unusual fees. The page also links to Indian cybercrime reporting resources.
 - **Animated guidance:** the home page automatically cycles through fictional scam examples with highlighted warning signs. The report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.
@@ -49,7 +49,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 
 - **Sign in to the dashboard** using an admin account created by the project owner.
 - **Review reports** and mark them as pending, fraudulent or genuine.
-- **Write a separate public warning** for a fraudulent report. The original message isn't automatically published.
+- **Write a separate public warning and details** for a fraudulent report. Include a title, channel, claimed sender, suspicious sender or link, message, warning signs, advice and source when appropriate. Review and remove reporter information; the original report is never automatically published.
 - **Filter reports** by their review status.
 - **See report totals and keyword hints:** dashboard counts come from saved reports. Highlighted words are suggestions, not an automated scam verdict.
 - **Browse reports 20 at a time** while keeping the selected status filter.
@@ -265,6 +265,7 @@ Campus-Shield/
 │   ├── home.html             # Landing page
 │   ├── report.html           # Suspicious message form
 │   ├── alerts.html           # Published warnings
+│   ├── alert_detail.html     # Full public warning and safety guidance
 │   ├── awareness.html        # Phishing safety tips
 │   ├── login.html            # Admin login
 │   ├── student_login.html    # Student sign-in
@@ -325,6 +326,8 @@ The existing Vercel project is connected to this GitHub repository, with `main` 
 - **Sign-up verification:** Turnstile is required in production; missing keys or a failed verification prevent sign-up with a retry message. Local development defaults to off and may enable the check using `TURNSTILE_ENABLED=1` and test keys. Existing accounts can still sign in.
 - **An administrator makes the decision.** The app does not scan links or automatically classify messages.
 - **Reports are stored on the server.** They are visible to signed-in administrators, while only separately written warnings are shown publicly.
+- **Old alerts:** previously published short warnings are hidden from the new alert pages until an admin adds a title and saves the detailed version. Existing reports remain in the database.
+- **Suspicious details:** numbers, addresses and links are shown as plain text; they should be reviewed carefully and never include reporter information. State accurately when an alert describes an outside source or a demonstration.
 - **A report is not proof by itself.** Admins should independently check information before publishing a warning.
 - **This is a student prototype.** Review security, privacy, retention, backups and college approval before collecting real reports.
 - **Keep secrets out of Git.** Don't commit real database files, environment variables, passwords, signing keys or actual student submissions. `database/demo.db` is the intentionally shareable fictional example; Git ignores `*.db`, so it must be added explicitly with `git add -f database/demo.db`.

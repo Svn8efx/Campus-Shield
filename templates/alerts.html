@@ -8,7 +8,7 @@
     {% for alert in alerts %}
     <article class="alert-card verified-warning">
       <span class="warning-stamp">⚠ SCAM WARNING</span>
-      <p class="preline">{{ alert.alert_text }}</p>
+      <h2 class="alert-title">{{ alert.title }}</h2><p class="preline">{{ alert.alert_text }}</p>{% if alert.channel %}<p class="alert-channel">{{ alert.channel }}</p>{% endif %}<a class="alert-detail-link" href="{{ url_for('alert_detail', report_id=alert.id) }}">View details →</a>
       <small>Reviewed by an administrator{% if alert.reviewed_at %} · {{ alert.reviewed_at[:10] }}{% endif %}</small>
     </article>
     {% endfor %}

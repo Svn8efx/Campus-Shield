@@ -57,6 +57,17 @@ erDiagram
         string created_at "32 characters"
         string reviewed_at "32 characters, nullable"
     }
+    alert_details {
+        int report_id PK
+        string title "200 characters"
+        string channel "80 characters"
+        string claimed_sender "200 characters"
+        string sender "500 characters"
+        text message
+        text warning_signs
+        text advice
+        text source_note
+    }
     login_rate_limits {
         string visitor_hash PK "64 characters"
         int bucket PK
@@ -77,6 +88,7 @@ erDiagram
         int bucket PK
         int count
     }
+    reports ||..o| alert_details : "report_id"
     admins ||..o{ auth_sessions : "admin_id"
     students ||..o| student_profiles : "student_id"
     students ||..o{ student_sessions : "student_id"
@@ -93,6 +105,7 @@ erDiagram
 | `student_profiles` | Optional display names for student IDs; `student_id` is the primary key. |
 | `student_sessions` | Student session IDs, associated student IDs and expiry timestamps. |
 | `reports` | Submitted messages, source, optional context, review status, public warning and timestamps. Only this table has rows in the demo. |
+| `alert_details` | Admin-authored public alert details associated with a report; the original report remains private. |
 | `login_rate_limits` | Fixed-window counters for failed administrator sign-ins, keyed by hashed visitor IP and bucket. |
 | `report_rate_limits` | Fixed-window report POST counters, keyed by hashed visitor IP and bucket. |
 | `student_login_rate_limits` | Fixed-window counters for failed student sign-ins, keyed by hashed visitor IP and bucket. |

@@ -1,0 +1,19 @@
+{% extends 'base.html' %}{% block title %}{{ alert.title }} · CampusShield{% endblock %}{% block content %}
+<section class="container alerts-page alert-detail-page">
+  <a class="alert-back" href="{{ url_for('alerts') }}">← All alerts</a>
+  <article class="alert-detail-card">
+    <span class="warning-stamp">⚠ SCAM WARNING</span>
+    <h1>{{ alert.title }}</h1>
+    <p class="alert-summary preline">{{ alert.alert_text }}</p>
+    <dl class="alert-facts">
+      {% if alert.channel %}<div><dt>Came through</dt><dd>{{ alert.channel }}</dd></div>{% endif %}
+      {% if alert.claimed_sender %}<div><dt>Claimed to be</dt><dd>{{ alert.claimed_sender }}</dd></div>{% endif %}
+      {% if alert.sender %}<div><dt>Suspicious sender or number</dt><dd class="preline word-break">{{ alert.sender }}</dd></div>{% endif %}
+    </dl>
+    {% if alert.message %}<section class="alert-section"><h2>What the message said</h2><p class="alert-message preline word-break">{{ alert.message }}</p><p class="alert-safety">Suspicious links and numbers are shown as text. Do not click, call or reply.</p></section>{% endif %}
+    {% if alert.warning_signs %}<section class="alert-section"><h2>Warning signs</h2><ul>{% for sign in alert.warning_signs.splitlines() %}{% if sign.strip() %}<li>{{ sign }}</li>{% endif %}{% endfor %}</ul></section>{% endif %}
+    {% if alert.advice %}<section class="alert-section"><h2>What to do</h2><p class="preline word-break">{{ alert.advice }}</p></section>{% endif %}
+    {% if alert.source_note %}<section class="alert-section"><h2>Source and context</h2><p class="preline word-break">{{ alert.source_note }}</p></section>{% endif %}
+    <small>Reviewed by an administrator{% if alert.reviewed_at %} · {{ alert.reviewed_at[:10] }}{% endif %}</small>
+  </article>
+</section>{% endblock %}
