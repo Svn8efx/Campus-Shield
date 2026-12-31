@@ -185,3 +185,13 @@ html:not(.js-enabled) .source-options{position:static;margin-top:8px}
 .admin-page .review-form .review-save{display:flex;width:100%;min-height:50px;margin-top:26px;background:#0d332b;color:#fff;font-size:14px}
 .admin-page .review-form .review-save:focus-visible{outline:3px solid #177b5c;outline-offset:3px}
 @media(max-width:520px){.admin-page .review-form{margin-top:22px;padding:20px 16px;border-radius:16px}.admin-page .review-form input:not([type="hidden"]),.admin-page .review-form select,.admin-page .review-form textarea{font-size:16px}}
+
+/* Compact alert cards: two columns on larger screens, one on phones. */
+.alerts-list{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.alerts-list .verified-warning{display:flex;flex-direction:column;align-items:flex-start;min-width:0;padding:20px}
+.alerts-list .verified-warning .alert-title{margin:14px 0 0;font-size:21px;line-height:1.25}
+.alerts-list .verified-warning p{max-width:none;margin:10px 0 0;font-size:16px;line-height:1.5}
+.alerts-list .verified-warning .alert-channel{font-size:13px!important}
+.alerts-list .alert-detail-link{display:inline-flex;align-items:center;min-height:44px;margin:0 0 6px;padding-top:10px;font-size:14px}
+.alerts-list .verified-warning small{margin-top:auto;line-height:1.4}
+@media(max-width:640px){.alerts-list{grid-template-columns:1fr;gap:14px}.alerts-list .verified-warning{padding:18px}.alerts-list .verified-warning .alert-title{font-size:20px}}
