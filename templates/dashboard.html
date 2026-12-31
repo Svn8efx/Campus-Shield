@@ -7,10 +7,47 @@
   {% for report in reports %}
   <details class="review-card" {% if loop.first %}open{% endif %}>
     <summary class="review-summary"><span>Report #{{ report.id }} · {{ report.source }}</span><span class="badge">{{ report.status|upper }}</span></summary>
-    <div class="review-body"><p class="report-meta">Received {{ report.created_at[:10] }}</p><h3>Message</h3><p class="preline message-text">{{ report.message }}</p>
+    <div class="review-body">
+      <p class="report-meta">Received {{ report.created_at[:10] }}</p>
+      <h3>Message</h3><p class="preline message-text">{{ report.message }}</p>
       {% if report.suspicious_link %}<h3>Submitted link <small>(plain text — do not open)</small></h3><p class="preline word-break">{{ report.suspicious_link }}</p>{% endif %}
       {% if report.details %}<h3>Additional details</h3><p class="preline">{{ report.details }}</p>{% endif %}
-      <form method="post" action="{{ url_for('review', report_id=report.id) }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><input type="hidden" name="filter" value="{{ selected }}"><input type="hidden" name="page" value="{{ page }}"><label for="status-{{ report.id }}">Decision</label><select id="status-{{ report.id }}" name="status">{% for status in ['pending', 'fraudulent', 'genuine'] %}<option value="{{ status }}" {{ 'selected' if report.status == status }}>{{ status|capitalize }}</option>{% endfor %}</select><label for="alert-{{ report.id }}">Public warning <span class="muted">(required for fraudulent reports)</span></label><textarea id="alert-{{ report.id }}" class="short" name="alert_text" maxlength="1000" placeholder="Write a concise public summary without reporter details.">{{ report.alert_text }}</textarea><div class="public-detail-fields"><h3>Public alert details</h3><p>Only what you enter here becomes public. Verify the source and remove reporter information. Links and numbers are displayed as text, never clickable.</p><label for="public-title-{{ report.id }}">Title</label><input id="public-title-{{ report.id }}" name="public_title" maxlength="200" value='{{ report.public_title or "" }}'><label for="public-channel-{{ report.id }}">Came through</label><input id="public-channel-{{ report.id }}" name="public_channel" maxlength="80" value='{{ report.public_channel or "" }}'><label for="public-claimed_sender-{{ report.id }}">Claimed to be</label><input id="public-claimed_sender-{{ report.id }}" name="public_claimed_sender" maxlength="200" value='{{ report.public_claimed_sender or "" }}'><label for="public-sender-{{ report.id }}">Suspicious sender or number (plain text)</label><input id="public-sender-{{ report.id }}" name="public_sender" maxlength="500" value='{{ report.public_sender or "" }}'><label for="public-message-{{ report.id }}">Public message or suspicious link (plain text)</label><textarea id="public-message-{{ report.id }}" name="public_message" maxlength="5000">{{ report.public_message or "" }}</textarea><label for="public-warning_signs-{{ report.id }}">Warning signs (one per line)</label><textarea id="public-warning_signs-{{ report.id }}" name="public_warning_signs" maxlength="2000">{{ report.public_warning_signs or "" }}</textarea><label for="public-advice-{{ report.id }}">What to do</label><textarea id="public-advice-{{ report.id }}" name="public_advice" maxlength="2000">{{ report.public_advice or "" }}</textarea><label for="public-source_note-{{ report.id }}">Source or context (plain text)</label><textarea id="public-source_note-{{ report.id }}" name="public_source_note" maxlength="1000">{{ report.public_source_note or "" }}</textarea></div><button class="button primary" type="submit">Save decision →</button></form>
+
+      <form class="review-form" method="post" action="{{ url_for('review', report_id=report.id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="filter" value="{{ selected }}">
+        <input type="hidden" name="page" value="{{ page }}">
+        <div class="review-form-intro">
+          <h2>Review and publish</h2>
+          <p>Choose a decision and write the public warning. Only the details below will appear in the alert.</p>
+        </div>
+        <label for="status-{{ report.id }}">Decision</label>
+        <select id="status-{{ report.id }}" name="status">{% for status in ['pending', 'fraudulent', 'genuine'] %}<option value="{{ status }}" {{ 'selected' if report.status == status }}>{{ status|capitalize }}</option>{% endfor %}</select>
+        <label for="alert-{{ report.id }}">Public warning <span class="muted">(required for fraudulent reports)</span></label>
+        <textarea id="alert-{{ report.id }}" class="short" name="alert_text" maxlength="1000" placeholder="Write a concise public summary without reporter details.">{{ report.alert_text }}</textarea>
+
+        <div class="public-detail-fields">
+          <h3>Alert details</h3>
+          <p>Remove reporter information. Suspicious links and numbers appear as plain text; identify outside sources accurately.</p>
+          <label for="public-title-{{ report.id }}">Title <span class="muted">(required for fraudulent reports)</span></label>
+          <input id="public-title-{{ report.id }}" name="public_title" maxlength="200" value="{{ report.public_title or '' }}">
+          <label for="public-channel-{{ report.id }}">Came through</label>
+          <input id="public-channel-{{ report.id }}" name="public_channel" maxlength="80" value="{{ report.public_channel or '' }}">
+          <label for="public-claimed_sender-{{ report.id }}">Claimed to be</label>
+          <input id="public-claimed_sender-{{ report.id }}" name="public_claimed_sender" maxlength="200" value="{{ report.public_claimed_sender or '' }}">
+          <label for="public-sender-{{ report.id }}">Suspicious sender or number <span class="muted">(plain text)</span></label>
+          <input id="public-sender-{{ report.id }}" name="public_sender" maxlength="500" value="{{ report.public_sender or '' }}">
+          <label for="public-message-{{ report.id }}">Public message or suspicious link <span class="muted">(plain text)</span></label>
+          <textarea id="public-message-{{ report.id }}" name="public_message" maxlength="5000">{{ report.public_message or '' }}</textarea>
+          <label for="public-warning_signs-{{ report.id }}">Warning signs <span class="muted">(one per line)</span></label>
+          <textarea id="public-warning_signs-{{ report.id }}" name="public_warning_signs" maxlength="2000">{{ report.public_warning_signs or '' }}</textarea>
+          <label for="public-advice-{{ report.id }}">What to do</label>
+          <textarea id="public-advice-{{ report.id }}" name="public_advice" maxlength="2000">{{ report.public_advice or '' }}</textarea>
+          <label for="public-source_note-{{ report.id }}">Source or context <span class="muted">(plain text)</span></label>
+          <textarea id="public-source_note-{{ report.id }}" name="public_source_note" maxlength="1000">{{ report.public_source_note or '' }}</textarea>
+        </div>
+        <button class="button primary review-save" type="submit">Save decision →</button>
+      </form>
     </div>
   </details>
   {% else %}<div class="empty"><span>◇</span><div><strong>No reports in this view</strong><p>New reports will appear here when submitted.</p></div></div>{% endfor %}

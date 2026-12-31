@@ -170,3 +170,18 @@ html:not(.js-enabled) .source-options{position:static;margin-top:8px}
  .alert-section h2{font-size:21px}
  .alert-message-section .alert-message{padding:16px;font-size:16px}
 }
+
+/* Admin review form */
+.admin-page .review-form{max-width:900px;margin:28px auto 0;padding:clamp(20px,3vw,32px);background:#fff;border:1px solid #cbded2;border-radius:20px}
+.admin-page .review-form-intro h2{font-size:clamp(24px,3vw,30px);margin:0 0 8px}
+.admin-page .review-form-intro p,.admin-page .public-detail-fields p{margin:0;color:#566b64;line-height:1.6}
+.admin-page .review-form label{display:block;margin:18px 0 7px;font-size:13px;font-weight:700;line-height:1.4}
+.admin-page .review-form input:not([type="hidden"]),.admin-page .review-form select,.admin-page .review-form textarea{display:block;width:100%;min-width:0;min-height:48px;margin:0;padding:12px 14px;border:1px solid #b3c6bb;border-radius:12px;background:#fff;color:#12312b;font:400 16px/1.5 'DM Sans',Arial,sans-serif;box-shadow:none}
+.admin-page .review-form textarea{min-height:110px;resize:vertical}
+.admin-page .review-form textarea.short{min-height:90px}
+.admin-page .review-form input:focus-visible,.admin-page .review-form select:focus-visible,.admin-page .review-form textarea:focus-visible{outline:2px solid #177b5c;outline-offset:1px;box-shadow:0 0 0 4px #c7eb9466}
+.admin-page .public-detail-fields{padding:0;margin:24px 0 0;border:0;border-radius:0;background:transparent}
+.admin-page .public-detail-fields h3{font-size:20px;margin:0 0 7px}
+.admin-page .review-form .review-save{display:flex;width:100%;min-height:50px;margin-top:26px;background:#0d332b;color:#fff;font-size:14px}
+.admin-page .review-form .review-save:focus-visible{outline:3px solid #177b5c;outline-offset:3px}
+@media(max-width:520px){.admin-page .review-form{margin-top:22px;padding:20px 16px;border-radius:16px}.admin-page .review-form input:not([type="hidden"]),.admin-page .review-form select,.admin-page .review-form textarea{font-size:16px}}
