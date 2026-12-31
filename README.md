@@ -40,6 +40,7 @@ Anyone can read verified alerts. To send a report, create a student account and 
 - **Report a message:** choose where it came from and describe what looks suspicious.
 - **Add context:** include a suspicious link as text and any useful details, if needed.
 - **Read verified alerts:** open a warning to see the reported message, suspicious sender or link as plain text, warning signs, advice and source context. Admins write every public field separately; submitted reports are never published automatically.
+- **Browse alerts 10 at a time:** use Next and Previous below the cards. Returning from an alert returns to the same page.
 - **Visit the developer’s GitHub:** use the GitHub icon beside the CampusShield name in the header.
 - **Learn the signs:** tap six interactive cards about pressure, unknown senders, links, OTPs and unusual fees. The page also links to Indian cybercrime reporting resources.
 - **Animated guidance:** the home page automatically cycles through fictional scam examples with highlighted warning signs. The report page highlights simple keyword hints as you type. The hints are illustrative, not a verdict; an administrator reviews each report.

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% block title %}{{ alert.title }} · CampusShield{% endblock %}{% block content %}
 <section class="container alerts-page alert-detail-page">
-  <a class="alert-back" href="{{ url_for('alerts') }}">← All alerts</a>
+  <a class="alert-back" href="{{ url_for('alerts', page=page) }}">← All alerts</a>
   <article class="alert-detail-card">
     <header class="alert-detail-heading">
       <span class="warning-stamp">⚠ SCAM WARNING</span>

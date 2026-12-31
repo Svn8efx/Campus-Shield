@@ -54,6 +54,7 @@ app.config.update(
     TURNSTILE_SECRET_KEY=os.environ.get('TURNSTILE_SECRET_KEY', ''),
     TURNSTILE_EXPECTED_HOSTNAME='project-mcy66.vercel.app' if production else '',
     DASHBOARD_PAGE_SIZE=20,
+    ALERTS_PAGE_SIZE=10,
     STUDENT_LOGIN_FAILURE_LIMIT=10,
     STUDENT_SIGNUP_LIMIT=5,
     STUDENT_AUTH_WINDOW_SECONDS=900,
@@ -376,10 +377,20 @@ def report():
 
 @app.route('/alerts')
 def alerts():
-    query = select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at, alert_details.c.title, alert_details.c.channel).select_from(reports.join(alert_details, reports.c.id == alert_details.c.report_id)).where(reports.c.status == 'fraudulent', reports.c.alert_text != '').order_by(reports.c.id.desc())
+    page = max(1, request.args.get('page', 1, type=int))
+    per_page = app.config['ALERTS_PAGE_SIZE']
+    published = (reports.c.status == 'fraudulent') & (reports.c.alert_text != '')
+    joined = reports.join(alert_details, reports.c.id == alert_details.c.report_id)
     with get_engine().connect() as connection:
+        total = connection.execute(select(func.count()).select_from(joined).where(published)).scalar_one()
+        pages = max(1, (total + per_page - 1) // per_page)
+        page = min(page, pages)
+        query = (select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at,
+                        alert_details.c.title, alert_details.c.channel)
+                 .select_from(joined).where(published).order_by(reports.c.id.desc())
+                 .limit(per_page).offset((page - 1) * per_page))
         items = connection.execute(query).mappings().all()
-    return render_template('alerts.html', alerts=items)
+    return render_template('alerts.html', alerts=items, page=page, pages=pages)
 
 
 @app.route('/alerts/<int:report_id>')
@@ -391,7 +402,8 @@ def alert_detail(report_id):
         item = connection.execute(query).mappings().first()
     if item is None:
         abort(404)
-    return render_template('alert_detail.html', alert=item)
+    page = max(1, request.args.get('page', 1, type=int))
+    return render_template('alert_detail.html', alert=item, page=page)
 
 
 @app.route('/awareness')

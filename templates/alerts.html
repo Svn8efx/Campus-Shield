@@ -11,12 +11,19 @@
       <h2 class="alert-title">{{ alert.title }}</h2>
       <p class="alert-card-summary">{% if alert.channel %}<span class="alert-card-channel">{{ alert.channel }}</span><span aria-hidden="true"> · </span>{% endif %}{{ alert.alert_text }}</p>
       <div class="alert-card-footer">
-        <a class="alert-detail-link" href="{{ url_for('alert_detail', report_id=alert.id) }}">View details →</a>
+        <a class="alert-detail-link" href="{{ url_for('alert_detail', report_id=alert.id, page=page) }}">View details →</a>
         <small>Reviewed by an administrator{% if alert.reviewed_at %} · {{ alert.reviewed_at[:10] }}{% endif %}</small>
       </div>
     </article>
     {% endfor %}
   </div>
+  {% if pages > 1 %}
+  <nav class="alert-pagination" aria-label="Alert pages">
+    {% if page > 1 %}<a class="alert-page-button" href="{{ url_for('alerts', page=page-1) }}" rel="prev">← Previous</a>{% endif %}
+    <span class="alert-page-count" aria-current="page">Page {{ page }} of {{ pages }}</span>
+    {% if page < pages %}<a class="alert-page-button" href="{{ url_for('alerts', page=page+1) }}" rel="next">Next →</a>{% endif %}
+  </nav>
+  {% endif %}
   {% else %}<div class="empty"><span>◇</span><div><strong>No verified alerts yet</strong><p>Check back after an administrator has reviewed reports.</p></div></div>{% endif %}
 </section>
 {% endblock %}

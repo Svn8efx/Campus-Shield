@@ -106,6 +106,51 @@ class CampusReporterTest(unittest.TestCase):
         self.assertIn(b'Example warning 3', home)
         self.assertNotIn(b'unreviewed secret', home)
 
+    def test_public_alerts_paginate_and_preserve_return_page(self):
+        with get_engine().begin() as connection:
+            for i in range(1, 21):
+                report_id = connection.execute(insert(reports).values(source='SMS', message='private',
+                    status='fraudulent', alert_text=f'Public warning {i:02d}', created_at='2026-01-01')).inserted_primary_key[0]
+                connection.execute(insert(alert_details).values(report_id=report_id, title=f'Example {i:02d}'))
+            pending_id = connection.execute(insert(reports).values(source='SMS', message='private',
+                status='pending', alert_text='Unpublished warning', created_at='2026-01-01')).inserted_primary_key[0]
+            connection.execute(insert(alert_details).values(report_id=pending_id, title='Unpublished example'))
+            connection.execute(insert(reports).values(source='SMS', message='private',
+                status='fraudulent', alert_text='Legacy warning', created_at='2026-01-01'))
+        first = self.client.get('/alerts').data
+        second = self.client.get('/alerts?page=2').data
+        self.assertEqual(first.count(b'class="alert-card verified-warning"'), 10)
+        self.assertEqual(second.count(b'class="alert-card verified-warning"'), 10)
+        self.assertIn(b'Example 20', first)
+        self.assertNotIn(b'Example 10', first)
+        self.assertIn(b'Example 10', second)
+        self.assertIn(b'Example 01', second)
+        self.assertNotIn(b'Unpublished example', first + second)
+        self.assertNotIn(b'Legacy warning', first + second)
+        self.assertIn(b'Page 1 of 2', first)
+        self.assertIn(b'href="/alerts?page=2"', first)
+        self.assertNotIn(b'rel="prev"', first)
+        self.assertIn(b'Page 2 of 2', second)
+        self.assertIn(b'href="/alerts?page=1"', second)
+        self.assertNotIn(b'rel="next"', second)
+        self.assertIn(b'/alerts/10?page=2', second)
+        details = self.client.get('/alerts/10?page=2').data
+        self.assertIn(b'href="/alerts?page=2"', details)
+        self.assertIn(b'Page 1 of 2', self.client.get('/alerts?page=bad').data)
+        self.assertIn(b'Page 1 of 2', self.client.get('/alerts?page=-3').data)
+        self.assertIn(b'Page 2 of 2', self.client.get('/alerts?page=999').data)
+
+    def test_public_alerts_without_multiple_pages_have_no_navigation(self):
+        empty = self.client.get('/alerts').data
+        self.assertIn(b'No verified alerts yet', empty)
+        self.assertNotIn(b'aria-label="Alert pages"', empty)
+        with get_engine().begin() as connection:
+            for i in range(10):
+                report_id = connection.execute(insert(reports).values(source='SMS', message='private',
+                    status='fraudulent', alert_text=f'Warning {i}', created_at='2026-01-01')).inserted_primary_key[0]
+                connection.execute(insert(alert_details).values(report_id=report_id, title=f'Alert {i}'))
+        self.assertNotIn(b'aria-label="Alert pages"', self.client.get('/alerts').data)
+
     def test_awareness_cards_and_official_reporting_links(self):
         response = self.client.get('/awareness')
         self.assertEqual(response.status_code, 200)
