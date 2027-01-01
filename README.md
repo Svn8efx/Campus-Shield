@@ -79,43 +79,49 @@ flowchart LR
 
 ## 📸 Preview
 
-These screenshots show the current design using **invented example reports and local test accounts**. No real submissions appear in the previews.
+The desktop screenshots below are captures of the live site. The alerts shown include examples based on publicly documented scams; they are not necessarily incidents at our campus. The older admin and phone previews use fictional local examples and may differ from the current design.
 
 <div align="center">
 
-<a href="docs/screenshots/landing.png"><img src="docs/screenshots/landing.png" alt="CampusShield home page" width="100%"></a>
+<a href="docs/screenshots/landing-current.jpg"><img src="docs/screenshots/landing-current.jpg" alt="CampusShield home page" width="100%"></a>
 
 *1. The home page: an animated message example, reporting links and the latest verified alerts.*
 
 <br>
 
-<a href="docs/screenshots/report.png"><img src="docs/screenshots/report.png" alt="CampusShield suspicious message reporting form" width="100%"></a>
+<a href="docs/screenshots/report-current.jpg"><img src="docs/screenshots/report-current.jpg" alt="CampusShield suspicious message reporting form" width="100%"></a>
 
 *2. The report form and radar: signed-in students can describe a suspicious message.*
 
 <br>
 
-<a href="docs/screenshots/alerts.png"><img src="docs/screenshots/alerts.png" alt="CampusShield verified alerts page with an example warning" width="100%"></a>
+<a href="docs/screenshots/alerts-current.jpg"><img src="docs/screenshots/alerts-current.jpg" alt="CampusShield verified alerts page with an example warning" width="100%"></a>
 
 *3. Verified alerts: administrator-written warnings appear with a red border and scam-warning badge.*
 
 <br>
 
-<a href="docs/screenshots/awareness.png"><img src="docs/screenshots/awareness.png" alt="CampusShield phishing awareness page" width="100%"></a>
+<a href="docs/screenshots/alert-detail-current.jpg"><img src="docs/screenshots/alert-detail-current.jpg" alt="CampusShield alert detail with warning signs, advice and source context" width="100%"></a>
 
-*4. Stay informed: interactive safety cards and reporting resources.*
+*4. Alert details: read the message, warning signs, advice and source context.*
+
+<br>
+
+<a href="docs/screenshots/awareness-current.jpg"><img src="docs/screenshots/awareness-current.jpg" alt="CampusShield phishing awareness page" width="100%"></a>
+
+*5. Stay informed: interactive safety cards and reporting resources.*
 
 <br>
 
 <a href="docs/screenshots/dashboard.png"><img src="docs/screenshots/dashboard.png" alt="CampusShield admin dashboard showing example reports" width="100%"></a>
 
-*5. The admin dashboard: example reports, review controls and filters.*
+*6. An earlier admin dashboard preview with fictional example reports. The current publishing form may look different.*
 
 <br>
 
 <a href="docs/screenshots/phone.png"><img src="docs/screenshots/phone.png" alt="Four phone-sized views of CampusShield: home, reporting, alerts and awareness" width="100%"></a>
 
-*6. CampusShield on a phone: home, reporting, alerts and awareness.*
+*7. An earlier phone preview: home, reporting, alerts and awareness. Some details may have changed.*
 
 </div>
 
