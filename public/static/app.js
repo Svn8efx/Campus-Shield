@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
     card.addEventListener('toggle', updateFaces);
     updateFaces();
   });
+  // Let students and admins show or hide a password as they type.
   document.querySelectorAll('.password-toggle').forEach((button) => {
     const field = document.getElementById(button.getAttribute('aria-controls'));
     if (!field || field.type !== 'password') return;
@@ -52,11 +53,67 @@ document.addEventListener('DOMContentLoaded', () => {
   const scanCard = document.querySelector('.scan-card');
   if (scanCard) {
     const examples = [
-      { parts: [['Urgent!', 1], [' Your scholarship ', 0], ['expires today', 1], ['. Click here and ', 0], ['pay a fee', 1], [' to claim it.', 0]], explanation: 'Creates panic, sets a deadline, asks for money.', verdict: '3 warning signs. Check with the college first.' },
-      { parts: [['Final notice!', 1], [' Your exam result is ', 0], ['locked', 1], ['. ', 0], ['Share your OTP', 1], [' to view it.', 0]], explanation: 'Uses pressure, threatens access, asks for an OTP.', verdict: 'Never share an OTP. Verify with your college.' },
-      { parts: [['Get a ', 0], ['guaranteed job', 1], ['! Pay a ', 0], ['registration fee', 1], [' ', 0], ['today', 1], [' to secure your internship.', 0]], explanation: 'Promises a job, requests a fee, creates urgency.', verdict: 'Check the employer before paying any fee.' },
-      { parts: [['Account suspended', 1], ['. ', 0], ['Click this link', 1], [' and enter your ', 0], ['password', 1], [' to restore access.', 0]], explanation: 'Threatens your account, pushes a link, asks for a password.', verdict: 'Never enter passwords through an unknown link.' },
-      { parts: [['Act now!', 1], [' Your hostel room will be cancelled unless you ', 0], ['transfer money', 1], [' to a ', 0], ['personal UPI ID', 1], ['.', 0]], explanation: 'Creates urgency, threatens cancellation, requests a personal payment.', verdict: 'Confirm payment requests with your hostel office.' },
+      {
+        parts: [
+          ['Urgent!', 1],
+          [' Your scholarship ', 0],
+          ['expires today', 1],
+          ['. Click here and ', 0],
+          ['pay a fee', 1],
+          [' to claim it.', 0],
+        ],
+        explanation: 'Creates panic, sets a deadline, asks for money.',
+        verdict: '3 warning signs. Check with the college first.',
+      },
+      {
+        parts: [
+          ['Final notice!', 1],
+          [' Your exam result is ', 0],
+          ['locked', 1],
+          ['. ', 0],
+          ['Share your OTP', 1],
+          [' to view it.', 0],
+        ],
+        explanation: 'Uses pressure, threatens access, asks for an OTP.',
+        verdict: 'Never share an OTP. Verify with your college.',
+      },
+      {
+        parts: [
+          ['Get a ', 0],
+          ['guaranteed job', 1],
+          ['! Pay a ', 0],
+          ['registration fee', 1],
+          [' ', 0],
+          ['today', 1],
+          [' to secure your internship.', 0],
+        ],
+        explanation: 'Promises a job, requests a fee, creates urgency.',
+        verdict: 'Check the employer before paying any fee.',
+      },
+      {
+        parts: [
+          ['Account suspended', 1],
+          ['. ', 0],
+          ['Click this link', 1],
+          [' and enter your ', 0],
+          ['password', 1],
+          [' to restore access.', 0],
+        ],
+        explanation: 'Threatens your account, pushes a link, asks for a password.',
+        verdict: 'Never enter passwords through an unknown link.',
+      },
+      {
+        parts: [
+          ['Act now!', 1],
+          [' Your hostel room will be cancelled unless you ', 0],
+          ['transfer money', 1],
+          [' to a ', 0],
+          ['personal UPI ID', 1],
+          ['.', 0],
+        ],
+        explanation: 'Creates urgency, threatens cancellation, requests a personal payment.',
+        verdict: 'Confirm payment requests with your hostel office.',
+      },
     ];
     const beam = scanCard.querySelector('.scan-beam');
     const text = scanCard.querySelector('.scan-message');
@@ -83,6 +140,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (event.animationName === 'scan-beam' && !motion.matches) showNext();
     });
   }
+  // Open and close the navigation menu on small screens.
   const menuToggle = document.querySelector('.menu-toggle');
   const navigation = document.querySelector('#primary-nav');
   if (menuToggle && navigation) {
@@ -155,6 +213,7 @@ document.addEventListener('DOMContentLoaded', () => {
     messageNode.replaceChildren(fragment);
   });
 
+  // A public warning is required when an admin marks a report fraudulent.
   document.querySelectorAll('.review-card form').forEach((form) => {
     const decision = form.querySelector('select[name="status"]');
     const warning = form.querySelector('textarea[name="alert_text"]');

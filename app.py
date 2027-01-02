@@ -22,6 +22,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.exc import IntegrityError
 from werkzeug.security import check_password_hash, generate_password_hash
 
+# Load settings once when the app starts. Production needs persistent secrets.
 BASE_DIR = Path(__file__).resolve().parent
 app = Flask(__name__, static_folder='public/static', static_url_path='/static')
 production = os.environ.get('APP_ENV') == 'production' or os.environ.get('VERCEL_ENV') == 'production'
@@ -60,6 +61,7 @@ app.config.update(
     STUDENT_AUTH_WINDOW_SECONDS=900,
 )
 
+# These table definitions are shared by SQLite locally and MySQL in production.
 metadata = MetaData()
 admins = Table('admins', metadata,
     Column('id', Integer, primary_key=True),
@@ -86,6 +88,7 @@ alert_details = Table('alert_details', metadata,
     Column('warning_signs', Text, nullable=False, default=''),
     Column('advice', Text, nullable=False, default=''),
     Column('source_note', Text, nullable=False, default=''))
+# Admin and student sessions are kept separately so one login does not replace the other.
 auth_sessions = Table('auth_sessions', metadata,
     Column('id', String(64), primary_key=True),
     Column('admin_id', Integer, nullable=False, index=True),
@@ -101,6 +104,7 @@ student_sessions = Table('student_sessions', metadata,
     Column('id', String(64), primary_key=True),
     Column('student_id', Integer, nullable=False, index=True),
     Column('expires_at', Integer, nullable=False, index=True))
+# Visitor limits store a keyed hash rather than a raw IP address.
 student_login_rate_limits = Table('student_login_rate_limits', metadata,
     Column('visitor_hash', String(64), primary_key=True),
     Column('bucket', Integer, primary_key=True, index=True),
@@ -139,7 +143,14 @@ def get_engine():
             _engine.dispose()
         if not (url.startswith('sqlite:///') or url.startswith('mysql+pymysql://')):
             raise RuntimeError('DATABASE_URL must use sqlite:/// or mysql+pymysql://')
-        _engine = create_engine(url, pool_pre_ping=True, pool_size=1, max_overflow=0, connect_args={"ssl": ssl.create_default_context(cafile=certifi.where())} if url.startswith("mysql+pymysql://") else {})
+        _engine = create_engine(
+            url,
+            pool_pre_ping=True,
+            pool_size=1,
+            max_overflow=0,
+            connect_args={"ssl": ssl.create_default_context(cafile=certifi.where())}
+            if url.startswith("mysql+pymysql://") else {},
+        )
         _engine_url = url
     return _engine
 
@@ -154,7 +165,10 @@ def public_time():
 
 def visitor_hash():
     """Use Vercel's overwritten header only within its hosted runtime."""
-    candidate = request.headers.get('X-Vercel-Forwarded-For', '') if os.environ.get('VERCEL') == '1' else ''
+    candidate = (
+        request.headers.get('X-Vercel-Forwarded-For', '')
+        if os.environ.get('VERCEL') == '1' else ''
+    )
     try:
         address = str(ipaddress.ip_address(candidate.strip()))
     except ValueError:
@@ -259,14 +273,18 @@ def rate_limited_response(template, seconds, **context):
     return response
 
 
+# Check the CSRF token before accepting any form submission.
 @app.before_request
 def protect_forms():
     if request.method == 'POST':
         supplied = request.form.get('csrf_token', '')
-        if not supplied or not hmac.compare_digest(session.get('csrf_token', '').encode('utf-8'), supplied.encode('utf-8')):
+        if not supplied or not hmac.compare_digest(
+            session.get('csrf_token', '').encode('utf-8'), supplied.encode('utf-8')
+        ):
             abort(400, 'Your form has expired. Please refresh the page and try again.')
 
 
+# Read the signed admin cookie and check that its database session still exists.
 def current_admin():
     if 'admin' in g:
         return g.admin
@@ -288,6 +306,7 @@ def current_admin():
     return g.admin
 
 
+# Read the student session and use the username when no profile name exists.
 def current_student():
     if 'student' in g:
         return g.student
@@ -319,8 +338,11 @@ def student_required(view):
 def template_helpers():
     if 'csrf_token' not in session:
         session['csrf_token'] = secrets.token_urlsafe(32)
-    return {'csrf_token': session['csrf_token'], 'is_admin': current_admin() is not None,
-            'student': current_student()}
+    return {
+        'csrf_token': session['csrf_token'],
+        'is_admin': current_admin() is not None,
+        'student': current_student(),
+    }
 
 
 def admin_required(view):
@@ -342,14 +364,23 @@ def security_headers(response):
     return response
 
 
+# Public pages: home, verified alerts, and safety advice.
 @app.route('/')
 def home():
-    query = select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at, alert_details.c.title, alert_details.c.channel).select_from(reports.join(alert_details, reports.c.id == alert_details.c.report_id)).where(reports.c.status == 'fraudulent', reports.c.alert_text != '').order_by(reports.c.id.desc()).limit(3)
+    query = (
+        select(reports.c.id, reports.c.alert_text, reports.c.reviewed_at,
+               alert_details.c.title, alert_details.c.channel)
+        .select_from(reports.join(alert_details, reports.c.id == alert_details.c.report_id))
+        .where(reports.c.status == 'fraudulent', reports.c.alert_text != '')
+        .order_by(reports.c.id.desc())
+        .limit(3)
+    )
     with get_engine().connect() as connection:
         latest = connection.execute(query).mappings().all()
     return render_template('home.html', latest=latest)
 
 
+# Reports are private until an admin writes and publishes a separate warning.
 @app.route('/report', methods=['GET', 'POST'])
 @student_required
 def report():
@@ -416,6 +447,7 @@ def page_not_found(_error):
     return render_template('404.html'), 404
 
 
+# Student accounts are needed to send a report, but not to read alerts.
 @app.route('/student/signup', methods=['GET', 'POST'])
 def student_signup():
     if request.method == 'POST':
@@ -501,6 +533,7 @@ def student_logout():
     return redirect(url_for('home'))
 
 
+# Admin sign-in uses its own cookie and its own login limit.
 @app.route('/admin/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -557,6 +590,7 @@ def logout():
     return response
 
 
+# The dashboard filters and paginates reports for review.
 @app.route('/admin')
 @admin_required
 def dashboard():
@@ -576,11 +610,20 @@ def dashboard():
         total = connection.execute(select(func.count()).select_from(reports).where(condition)).scalar_one()
         pages = max(1, (total + per_page - 1) // per_page)
         page = min(page, pages)
-        query = select(reports, *[c.label('public_' + c.name) for c in alert_details.c if c.name != 'report_id']).select_from(reports.outerjoin(alert_details, reports.c.id == alert_details.c.report_id)).where(condition).order_by(reports.c.id.desc()).limit(per_page).offset((page - 1) * per_page)
+        query = (
+            select(reports, *[c.label('public_' + c.name)
+                              for c in alert_details.c if c.name != 'report_id'])
+            .select_from(reports.outerjoin(alert_details, reports.c.id == alert_details.c.report_id))
+            .where(condition)
+            .order_by(reports.c.id.desc())
+            .limit(per_page)
+            .offset((page - 1) * per_page)
+        )
         page_reports = connection.execute(query).mappings().all()
     return render_template('dashboard.html', reports=page_reports, counts=counts, selected=status, page=page, pages=pages)
 
 
+# Only the fields written by the admin are included in a public warning.
 @app.route('/admin/report/<int:report_id>', methods=['POST'])
 @admin_required
 def review(report_id):
@@ -619,6 +662,7 @@ def review(report_id):
     return redirect(destination)
 
 
+# These commands prepare the database and manage an admin from the terminal.
 @app.cli.command('init-db')
 def init_db_command():
     """Create missing SQL tables. This does not remove existing data."""

@@ -1,17 +1,36 @@
-{% extends 'base.html' %}{% block title %}Admin dashboard · CampusShield{% endblock %}{% block content %}
+{% extends 'base.html' %}
+{% block title %}Admin dashboard · CampusShield{% endblock %}
+{% block content %}
 <section class="container admin-page">
-  <div class="dashboard-head"><div><p class="design-kicker">ADMIN WORKSPACE</p><h1>Report dashboard.</h1><p class="admin-lead">Review incoming reports and publish helpful warnings.</p></div><form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><button class="button secondary" type="submit">Log out</button></form></div>
+  <div class="dashboard-head">
+    <div>
+      <p class="design-kicker">ADMIN WORKSPACE</p>
+      <h1>Report dashboard.</h1>
+      <p class="admin-lead">Review incoming reports and publish helpful warnings.</p>
+    </div>
+    <form method="post" action="{{ url_for('logout') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button class="button secondary" type="submit">Log out</button>
+    </form>
+  </div>
   <div class="admin-stats" aria-label="Report totals">{% for status in ['pending', 'fraudulent', 'genuine'] %}<a class="admin-stat" href="{{ url_for('dashboard', status=status) }}"><strong>{{ counts.get(status, 0) }}</strong><span>{{ status|capitalize }}</span></a>{% endfor %}</div>
-  <div class="notice"><strong>Before publishing</strong><p>Review each report independently. Highlighted words are hints only. Write and check the public details yourself. Remove reporter details; suspicious links and numbers are displayed as plain text. Identify outside sources accurately. Submitted reports do not automatically become alerts.</p></div>
+  <div class="notice"><strong>Before publishing</strong>
+    <p>Review each report independently. Highlighted words are hints only. Write and check the public details yourself. Remove reporter details; suspicious links and numbers are displayed as plain text. Identify outside sources accurately. Submitted reports do not automatically become alerts.</p>
+  </div>
   <div class="filters"><a class="filter {{ 'active' if selected == 'all' }}" href="{{ url_for('dashboard') }}">All</a>{% for status in ['pending', 'fraudulent', 'genuine'] %}<a class="filter {{ 'active' if selected == status }}" href="{{ url_for('dashboard', status=status) }}">{{ status|capitalize }} <span>{{ counts.get(status, 0) }}</span></a>{% endfor %}</div>
+  <!-- Each report has its own review and publishing form. -->
   {% for report in reports %}
   <details class="review-card" {% if loop.first %}open{% endif %}>
-    <summary class="review-summary"><span>Report #{{ report.id }} · {{ report.source }}</span><span class="badge">{{ report.status|upper }}</span></summary>
+    <summary class="review-summary"><span>Report #{{ report.id }} · {{ report.source }}</span><span class="badge">{{ report.status|upper }}</span>
+    </summary>
     <div class="review-body">
       <p class="report-meta">Received {{ report.created_at[:10] }}</p>
-      <h3>Message</h3><p class="preline message-text">{{ report.message }}</p>
-      {% if report.suspicious_link %}<h3>Submitted link <small>(plain text — do not open)</small></h3><p class="preline word-break">{{ report.suspicious_link }}</p>{% endif %}
-      {% if report.details %}<h3>Additional details</h3><p class="preline">{{ report.details }}</p>{% endif %}
+      <h3>Message</h3>
+      <p class="preline message-text">{{ report.message }}</p>
+      {% if report.suspicious_link %}<h3>Submitted link <small>(plain text — do not open)</small></h3>
+      <p class="preline word-break">{{ report.suspicious_link }}</p>{% endif %}
+      {% if report.details %}<h3>Additional details</h3>
+      <p class="preline">{{ report.details }}</p>{% endif %}
 
       <form class="review-form" method="post" action="{{ url_for('review', report_id=report.id) }}">
         <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
@@ -50,7 +69,11 @@
       </form>
     </div>
   </details>
-  {% else %}<div class="empty"><span>◇</span><div><strong>No reports in this view</strong><p>New reports will appear here when submitted.</p></div></div>{% endfor %}
+  {% else %}<div class="empty"><span>◇</span>
+    <div><strong>No reports in this view</strong>
+      <p>New reports will appear here when submitted.</p>
+    </div>
+  </div>{% endfor %}
   {% if pages > 1 %}<div class="filters" role="navigation" aria-label="Report pages">{% if page > 1 %}<a class="filter" href="{{ url_for('dashboard', status=selected, page=page-1) }}">← Previous</a>{% endif %}<span class="filter" aria-current="page">Page {{ page }} of {{ pages }}</span>{% if page < pages %}<a class="filter" href="{{ url_for('dashboard', status=selected, page=page+1) }}">Next →</a>{% endif %}</div>{% endif %}
 </section>
 {% endblock %}

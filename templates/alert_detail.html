@@ -1,4 +1,6 @@
-{% extends 'base.html' %}{% block title %}{{ alert.title }} · CampusShield{% endblock %}{% block content %}
+{% extends 'base.html' %}
+{% block title %}{{ alert.title }} · CampusShield{% endblock %}
+{% block content %}
 <section class="container alerts-page alert-detail-page">
   <a class="alert-back" href="{{ url_for('alerts', page=page) }}">← All alerts</a>
   <article class="alert-detail-card">
@@ -9,9 +11,12 @@
     </header>
 
     <dl class="alert-facts">
-      {% if alert.channel %}<div><dt>Came through</dt><dd>{{ alert.channel }}</dd></div>{% endif %}
-      {% if alert.claimed_sender %}<div><dt>Claimed to be</dt><dd>{{ alert.claimed_sender }}</dd></div>{% endif %}
-      {% if alert.sender %}<div><dt>Suspicious sender or number</dt><dd class="preline">{{ alert.sender }}</dd></div>{% endif %}
+      {% if alert.channel %}<div><dt>Came through</dt><dd>{{ alert.channel }}</dd>
+      </div>{% endif %}
+      {% if alert.claimed_sender %}<div><dt>Claimed to be</dt><dd>{{ alert.claimed_sender }}</dd>
+      </div>{% endif %}
+      {% if alert.sender %}<div><dt>Suspicious sender or number</dt><dd class="preline">{{ alert.sender }}</dd>
+      </div>{% endif %}
     </dl>
 
     {% if alert.message %}

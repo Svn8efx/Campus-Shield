@@ -1,36 +1,56 @@
-{% extends 'base.html' %}{% block title %}Stay informed · CampusShield{% endblock %}{% block content %}
+{% extends 'base.html' %}
+{% block title %}Stay informed · CampusShield{% endblock %}
+{% block content %}
 <section class="container awareness-intro">
   <p class="design-kicker">LEARN THE SIGNS</p>
-  <h1><span class="awareness-word">Pause.</span> <span class="awareness-word">Check.</span> <span class="awareness-word">Protect.</span></h1>
+  <h1><span class="awareness-word">Pause.</span> <span class="awareness-word">Check.</span> <span class="awareness-word">Protect.</span>
+  </h1>
   <p class="awareness-lead">Six messages that should make you stop. Tap a card to see what to do.</p>
   {% set cards = [
-    ('Look for pressure', '“Your account closes in 1 hour.”', 'Stop and check with the office yourself.'),
-    ('Check the sender', '“This is the Accounts Dept” from a personal number.', 'Names are easy to copy. Call a number you already trust.'),
-    ('Protect your details', '“Share the OTP to verify your scholarship.”', 'Never share an OTP, PIN or password.'),
-    ('Be careful with links', '“college-fees.example/pay”', 'Type the official website address yourself.'),
-    ('Question unusual fees', '“Pay ₹999 to confirm your internship.”', 'Confirm the offer with your placement cell first.'),
-    ('Report it', 'You ignored it. Others may not.', 'Report it on CampusShield so an admin can review it.')
+  ('Look for pressure', '“Your account closes in 1 hour.”', 'Stop and check with the office yourself.'),
+  ('Check the sender', '“This is the Accounts Dept” from a personal number.', 'Names are easy to copy. Call a number you already trust.'),
+  ('Protect your details', '“Share the OTP to verify your scholarship.”', 'Never share an OTP, PIN or password.'),
+  ('Be careful with links', '“college-fees.example/pay”', 'Type the official website address yourself.'),
+  ('Question unusual fees', '“Pay ₹999 to confirm your internship.”', 'Confirm the offer with your placement cell first.'),
+  ('Report it', 'You ignored it. Others may not.', 'Report it on CampusShield so an admin can review it.')
   ] %}
   <div class="awareness-grid">
     {% for title, example, advice in cards %}
     <details class="awareness-card" data-awareness-card>
       <summary><span class="awareness-card-inner">
-        <span class="awareness-face awareness-front" data-card-front><strong>{{ title }}</strong><span class="awareness-example">{{ example }}</span><small>Tap to see what to do <span aria-hidden="true">↗</span></small></span>
-        <span class="awareness-face awareness-back" data-card-back><strong>{{ title }}</strong><span class="awareness-example">{{ advice }}</span><small>Tap to turn back <span aria-hidden="true">↶</span></small></span>
-      </span></summary>
+          <span class="awareness-face awareness-front" data-card-front><strong>{{ title }}</strong><span class="awareness-example">{{ example }}</span><small>Tap to see what to do <span aria-hidden="true">↗</span></small></span>
+          <span class="awareness-face awareness-back" data-card-back><strong>{{ title }}</strong><span class="awareness-example">{{ advice }}</span><small>Tap to turn back <span aria-hidden="true">↶</span></small></span>
+        </span>
+      </summary>
     </details>
     {% endfor %}
   </div>
-  <div class="awareness-report"><div><h2>Received something suspicious?</h2><p>Sharing it could help protect someone else.</p></div><a class="design-button design-button-dark" href="{{ url_for('report') }}">Report a message ↗</a></div>
+  <div class="awareness-report">
+    <div>
+      <h2>Received something suspicious?</h2>
+      <p>Sharing it could help protect someone else.</p>
+    </div><a class="design-button design-button-dark" href="{{ url_for('report') }}">Report a message ↗</a>
+  </div>
 </section>
-<section class="awareness-response"><div class="container awareness-response-inner">
-  <p class="design-kicker">TAKE ACTION</p><h2>Already clicked or paid?</h2><p class="awareness-response-lead">Act quickly. Do not wait to see what happens.</p>
-  <ol class="awareness-actions">
-    <li><span>01</span><strong>Contact your bank</strong><p>If you paid or shared payment details, contact your bank or payment provider immediately.</p></li>
-    <li><span>02</span><strong>Call <a href="tel:1930">1930</a></strong><p>In India, report financial cyber fraud to the national cybercrime helpline.</p></li>
-    <li><span>03</span><strong>File a complaint</strong><p>Use <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a> and keep screenshots and transaction IDs.</p></li>
-    <li><span>04</span><strong>Change passwords</strong><p>If you shared a password, change it and any reused passwords using a safe device.</p></li>
-  </ol>
-</div></section>
-<section class="container awareness-more"><h2>Suspicious, but nothing lost yet?</h2><p>In India, report suspected fraudulent calls, SMS or WhatsApp messages through Chakshu at <a href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener noreferrer">sancharsaathi.gov.in</a>.</p></section>
+<section class="awareness-response">
+  <div class="container awareness-response-inner">
+    <p class="design-kicker">TAKE ACTION</p>
+    <h2>Already clicked or paid?</h2>
+    <p class="awareness-response-lead">Act quickly. Do not wait to see what happens.</p>
+    <ol class="awareness-actions">
+      <li><span>01</span><strong>Contact your bank</strong>
+        <p>If you paid or shared payment details, contact your bank or payment provider immediately.</p></li>
+      <li><span>02</span><strong>Call <a href="tel:1930">1930</a></strong>
+        <p>In India, report financial cyber fraud to the national cybercrime helpline.</p></li>
+      <li><span>03</span><strong>File a complaint</strong>
+        <p>Use <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">cybercrime.gov.in</a> and keep screenshots and transaction IDs.</p></li>
+      <li><span>04</span><strong>Change passwords</strong>
+        <p>If you shared a password, change it and any reused passwords using a safe device.</p></li>
+    </ol>
+  </div>
+</section>
+<section class="container awareness-more">
+  <h2>Suspicious, but nothing lost yet?</h2>
+  <p>In India, report suspected fraudulent calls, SMS or WhatsApp messages through Chakshu at <a href="https://sancharsaathi.gov.in/" target="_blank" rel="noopener noreferrer">sancharsaathi.gov.in</a>.</p>
+</section>
 {% endblock %}

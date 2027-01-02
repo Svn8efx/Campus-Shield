@@ -1,23 +1,87 @@
-{% extends 'base.html' %}{% block content %}
+{% extends 'base.html' %}
+{% block content %}
+<!-- The example message is fictional and rotates automatically. -->
 <section class="redesign-hero">
   <div class="container redesign-hero-grid">
     <div class="hero-copy">
       <p class="design-kicker">A SAFER CAMPUS STARTS HERE</p>
       <h1>Don't let a message catch you off guard.</h1>
       <p class="redesign-lead">Share a suspicious message with your campus and help others spot it before they click.</p>
-      <div class="actions"><a class="design-button design-button-lime pulse" href="{{ url_for('report') }}">Report a suspicious message <span aria-hidden="true">↗</span></a><a class="design-button design-button-outline" href="{{ url_for('alerts') }}">See verified alerts <span aria-hidden="true">→</span></a></div>
+      <div class="actions"><a class="design-button design-button-lime pulse" href="{{ url_for('report') }}">Report a suspicious message <span aria-hidden="true">↗</span></a><a class="design-button design-button-outline" href="{{ url_for('alerts') }}">See verified alerts <span aria-hidden="true">→</span></a>
+      </div>
       <p class="design-note">An administrator reviews every report before an alert is published.</p>
     </div>
     <div class="scan-card">
       <div class="scan-beam" aria-hidden="true"></div>
-      <div class="scan-heading"><span class="scan-avatar" aria-hidden="true">!</span><div><strong>Unknown sender</strong><small>Example message</small></div></div>
+      <div class="scan-heading"><span class="scan-avatar" aria-hidden="true">!</span>
+        <div><strong>Unknown sender</strong><small>Example message</small>
+        </div>
+      </div>
       <p class="scan-message"><span class="scan-flag flag-one">Urgent!</span> Your scholarship <span class="scan-flag flag-two">expires today</span>. Click here and <span class="scan-flag flag-three">pay a fee</span> to claim it.</p>
       <p class="scan-explanation">Creates panic, sets a deadline, asks for money.</p>
       <div class="scan-verdict">3 warning signs. Check with the college first.</div>
     </div>
   </div>
 </section>
-<section class="container design-process"><p class="design-kicker">SIMPLE BY DESIGN</p><h2>What happens after you report</h2><div class="process-track" aria-hidden="true"><span></span></div><div class="process-grid"><article><span>01</span><h3>You share it</h3><p>Say where you found it and what felt wrong.</p></article><article><span>02</span><h3>An admin reviews it</h3><p>Your report stays private to administrators.</p></article><article><span>03</span><h3>Campus stays aware</h3><p>Verified warnings are published for everyone.</p></article></div></section>
-<section class="design-latest"><div class="container"><div class="section-heading"><div><p class="design-kicker">COMMUNITY UPDATES</p><h2>Latest verified alerts</h2></div><a class="text-link" href="{{ url_for('alerts') }}">View all alerts →</a></div>{% if latest %}<div class="alert-grid">{% for alert in latest %}<article class="alert-card verified-warning"><span class="warning-stamp">⚠ SCAM WARNING</span><h3 class="alert-title">{{ alert.title }}</h3><p class="preline">{{ alert.alert_text }}</p><a class="alert-detail-link" href="{{ url_for('alert_detail', report_id=alert.id) }}">View details →</a><small>Reviewed by an administrator{% if alert.reviewed_at %} · {{ alert.reviewed_at[:10] }}{% endif %}</small></article>{% endfor %}</div>{% else %}<div class="empty"><span>◇</span><div><strong>No verified alerts yet</strong><p>When an administrator publishes a warning, you’ll see it here.</p></div></div>{% endif %}</div></section>
-<section class="container design-cta-wrap"><div class="design-cta"><div><h2>Know the signs early</h2><p>Learn them before a scam reaches you.</p></div><a class="design-button design-button-dark" href="{{ url_for('awareness') }}">Learn the signs →</a></div></section>
+<section class="container design-process">
+  <p class="design-kicker">SIMPLE BY DESIGN</p>
+  <h2>What happens after you report</h2>
+  <div class="process-track" aria-hidden="true"><span></span>
+  </div>
+  <div class="process-grid">
+    <article><span>01</span>
+      <h3>You share it</h3>
+      <p>Say where you found it and what felt wrong.</p>
+    </article>
+    <article><span>02</span>
+      <h3>An admin reviews it</h3>
+      <p>Your report stays private to administrators.</p>
+    </article>
+    <article><span>03</span>
+      <h3>Campus stays aware</h3>
+      <p>Verified warnings are published for everyone.</p>
+    </article>
+  </div>
+</section>
+<!-- Only administrator-published alerts are shown here. -->
+<section class="design-latest">
+  <div class="container">
+    <div class="section-heading">
+      <div>
+        <p class="design-kicker">COMMUNITY UPDATES</p>
+        <h2>Latest verified alerts</h2>
+      </div>
+      <a class="text-link" href="{{ url_for('alerts') }}">View all alerts →</a>
+    </div>
+    {% if latest %}
+      <div class="alert-grid">
+        {% for alert in latest %}
+          <article class="alert-card verified-warning">
+            <span class="warning-stamp">⚠ SCAM WARNING</span>
+            <h3 class="alert-title">{{ alert.title }}</h3>
+            <p class="preline">{{ alert.alert_text }}</p>
+            <a class="alert-detail-link" href="{{ url_for('alert_detail', report_id=alert.id) }}">View details →</a>
+            <small>Reviewed by an administrator{% if alert.reviewed_at %} · {{ alert.reviewed_at[:10] }}{% endif %}</small>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <div class="empty">
+        <span>◇</span>
+        <div>
+          <strong>No verified alerts yet</strong>
+          <p>When an administrator publishes a warning, you’ll see it here.</p>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+<section class="container design-cta-wrap">
+  <div class="design-cta">
+    <div>
+      <h2>Know the signs early</h2>
+      <p>Learn them before a scam reaches you.</p>
+    </div><a class="design-button design-button-dark" href="{{ url_for('awareness') }}">Learn the signs →</a>
+  </div>
+</section>
 {% endblock %}

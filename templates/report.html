@@ -1,6 +1,46 @@
-{% extends 'base.html' %}{% block title %}Report a message · CampusShield{% endblock %}{% block content %}
+{% extends 'base.html' %}
+{% block title %}Report a message · CampusShield{% endblock %}
+{% block content %}
+<!-- The radar gives hints while the student writes a report. -->
 <section class="design-split report-split">
-  <aside class="design-panel"><div class="radar-art" aria-hidden="true"><div class="radar-bubble" id="radar-preview">Your message preview appears here as you type.</div><div class="radar-circle"><div class="radar-sweep"></div><span class="radar-label radar-label-one" data-hint="urgency">Urgency</span><span class="radar-label radar-label-two" data-hint="money">Money</span><span class="radar-label radar-label-three" data-hint="secret">Secrets</span><span class="radar-label radar-label-four" data-hint="link">Links</span></div><p class="radar-caption" id="radar-caption">Look for warning signs.</p></div><div class="panel-copy"><p class="design-kicker">HELP PROTECT YOUR COMMUNITY</p><h1>Spotted something odd?</h1><p>Your report is visible to administrators only.</p></div></aside>
-  <div class="design-form-side"><form method="post" class="form-card design-form report-form"><input type="hidden" name="csrf_token" value="{{ csrf_token }}"><h2>Report a message</h2><p class="form-intro">Don’t include passwords, OTPs or bank details. Please don’t open suspicious links.</p><span class="source-label" id="source-label">Where did you receive it? *</span><details class="source-picker" open><summary aria-labelledby="source-label source-selected"><span id="source-selected">{{ form.get('source') or 'Choose a source' }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="source-options" role="radiogroup" aria-labelledby="source-label">{% for option in ['WhatsApp', 'Email', 'SMS', 'Social media', 'Other'] %}<label class="source-option"><input type="radio" name="source" value="{{ option }}" {% if form.get('source') == option %}checked{% endif %} required><span>{{ option }}</span></label>{% endfor %}</div></details><label for="message">Suspicious message *</label><textarea id="message" name="message" maxlength="5000" required placeholder="Paste or describe the message here...">{{ form.get('message', '') }}</textarea><small id="message-counter" aria-live="polite">Maximum 5,000 characters.</small><label for="suspicious_link">Suspicious link <span class="muted">(optional)</span></label><input id="suspicious_link" name="suspicious_link" maxlength="500" value="{{ form.get('suspicious_link', '') }}" placeholder="Paste as text; please don't open it"><label for="details">Anything else? <span class="muted">(optional)</span></label><textarea id="details" name="details" maxlength="2000" class="short" placeholder="Tell the admin anything else that may help.">{{ form.get('details', '') }}</textarea><button class="button primary" type="submit">Submit report ↗</button><p class="muted form-note">Only a separately written warning may be published after admin review.</p></form></div>
+  <aside class="design-panel">
+    <div class="radar-art" aria-hidden="true">
+      <div class="radar-bubble" id="radar-preview">Your message preview appears here as you type.</div>
+      <div class="radar-circle">
+        <div class="radar-sweep"></div><span class="radar-label radar-label-one" data-hint="urgency">Urgency</span><span class="radar-label radar-label-two" data-hint="money">Money</span><span class="radar-label radar-label-three" data-hint="secret">Secrets</span><span class="radar-label radar-label-four" data-hint="link">Links</span>
+      </div>
+      <p class="radar-caption" id="radar-caption">Look for warning signs.</p>
+    </div>
+    <div class="panel-copy">
+      <p class="design-kicker">HELP PROTECT YOUR COMMUNITY</p>
+      <h1>Spotted something odd?</h1>
+      <p>Your report is visible to administrators only.</p>
+    </div>
+  </aside>
+  <div class="design-form-side">
+    <form method="post" class="form-card design-form report-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <h2>Report a message</h2>
+      <p class="form-intro">Don’t include passwords, OTPs or bank details. Please don’t open suspicious links.</p><span class="source-label" id="source-label">Where did you receive it? *</span>
+      <details class="source-picker" open>
+        <summary aria-labelledby="source-label source-selected"><span id="source-selected">{{ form.get('source') or 'Choose a source' }}</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="source-options" role="radiogroup" aria-labelledby="source-label">
+          {% for option in ['WhatsApp', 'Email', 'SMS', 'Social media', 'Other'] %}
+            <label class="source-option">
+              <input type="radio" name="source" value="{{ option }}" {% if form.get('source') == option %}checked{% endif %} required><span>{{ option }}</span></label>
+          {% endfor %}
+        </div>
+      </details>
+      <label for="message">Suspicious message *</label>
+      <textarea id="message" name="message" maxlength="5000" required placeholder="Paste or describe the message here...">{{ form.get('message', '') }}</textarea><small id="message-counter" aria-live="polite">Maximum 5,000 characters.</small>
+      <label for="suspicious_link">Suspicious link <span class="muted">(optional)</span></label>
+      <input id="suspicious_link" name="suspicious_link" maxlength="500" value="{{ form.get('suspicious_link', '') }}" placeholder="Paste as text; please don't open it">
+      <label for="details">Anything else? <span class="muted">(optional)</span></label>
+      <textarea id="details" name="details" maxlength="2000" class="short" placeholder="Tell the admin anything else that may help.">{{ form.get('details', '') }}</textarea>
+      <button class="button primary" type="submit">Submit report ↗</button>
+      <p class="muted form-note">Only a separately written warning may be published after admin review.</p>
+    </form>
+  </div>
 </section>
 {% endblock %}

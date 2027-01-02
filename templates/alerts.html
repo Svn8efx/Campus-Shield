@@ -1,4 +1,6 @@
-{% extends 'base.html' %}{% block title %}Verified alerts · CampusShield{% endblock %}{% block content %}
+{% extends 'base.html' %}
+{% block title %}Verified alerts · CampusShield{% endblock %}
+{% block content %}
 <section class="container alerts-page">
   <p class="design-kicker">STAY ONE STEP AHEAD</p>
   <h1>Verified campus alerts.</h1>
@@ -17,6 +19,7 @@
     </article>
     {% endfor %}
   </div>
+  <!-- Keep navigation below the list when there are multiple pages. -->
   {% if pages > 1 %}
   <nav class="alert-pagination" aria-label="Alert pages">
     {% if page > 1 %}<a class="alert-page-button" href="{{ url_for('alerts', page=page-1) }}" rel="prev">← Previous</a>{% endif %}
@@ -24,6 +27,10 @@
     {% if page < pages %}<a class="alert-page-button" href="{{ url_for('alerts', page=page+1) }}" rel="next">Next →</a>{% endif %}
   </nav>
   {% endif %}
-  {% else %}<div class="empty"><span>◇</span><div><strong>No verified alerts yet</strong><p>Check back after an administrator has reviewed reports.</p></div></div>{% endif %}
+  {% else %}<div class="empty"><span>◇</span>
+    <div><strong>No verified alerts yet</strong>
+      <p>Check back after an administrator has reviewed reports.</p>
+    </div>
+  </div>{% endif %}
 </section>
 {% endblock %}

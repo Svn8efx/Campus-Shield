@@ -1,5 +1,6 @@
 // Run with: node test_frontend.js
 const assert = require('node:assert/strict');
+// Small fake browser elements let these checks run without a browser.
 const listeners = {};
 const cardFront = { setAttribute(name, value) { this[name] = value; } };
 const cardBack = { setAttribute(name, value) { this[name] = value; } };
@@ -51,6 +52,7 @@ global.document = {
   createTextNode: (value) => ({ type: 'text', textContent: value }),
   createElement: (tag) => ({ type: tag, textContent: '' }),
 };
+// Load the real frontend code, then exercise its handlers below.
 require('./public/static/app.js');
 const getScanText = () => scanMessage.children.map(node => node.textContent).join('');
 scanBeam.iterate({ animationName: 'scan-beam' });
@@ -77,6 +79,7 @@ assert.equal(reportText.children.map((node) => node.textContent).join(''), repor
 assert.deepEqual(reportText.children.filter((node) => node.type === 'mark').map((node) => node.textContent), ['Urgent', 'pay', 'today']);
 assert.equal(reportText.children[0].textContent, '<script>safe</script> ');
 assert.deepEqual(secondReport.children.filter((node) => node.type === 'mark').map((node) => node.textContent), ['OTP']);
+// Check the awareness cards and password visibility controls.
 assert.equal(cardFront['aria-hidden'], 'false');
 assert.equal(cardBack['aria-hidden'], 'true');
 awarenessCard.open = true;
@@ -103,6 +106,7 @@ assert.equal(counter.textContent, '2 / 5000 characters');
 message.value = 'Hello';
 listeners.input();
 assert.equal(counter.textContent, '5 / 5000 characters');
+// The radar suggests possible warning signs; it does not make a verdict.
 message.value = 'Urgent: pay a fee today';
 listeners.input();
 assert.equal(radarCaption.textContent, '2 possible signs · not a verdict');

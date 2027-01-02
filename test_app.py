@@ -12,10 +12,16 @@ os.environ['DATABASE_URL'] = 'sqlite:///' + (Path(_temp.name) / 'test.db').as_po
 os.environ.pop('APP_ENV', None)
 from sqlalchemy import insert, select, text
 from werkzeug.security import generate_password_hash
-from app import app, get_engine, init_db, metadata, admins, reports, alert_details, students, student_profiles, student_sessions, login_rate_limits, report_rate_limits, student_report_rate_limits, rate_count, save_student_report, StudentReportLimitReached, verify_turnstile
+from app import (
+    StudentReportLimitReached, admins, alert_details, app, get_engine, init_db,
+    login_rate_limits, metadata, rate_count, report_rate_limits, reports,
+    save_student_report, student_profiles, student_report_rate_limits,
+    student_sessions, students, verify_turnstile,
+)
 
 
 class CampusReporterTest(unittest.TestCase):
+    # Start each test with a fresh local database and a signed-in student.
     def setUp(self):
         app.config['TESTING'] = True
         app.config.update(LOGIN_FAILURE_LIMIT=30, LOGIN_WINDOW_SECONDS=900,
@@ -180,6 +186,7 @@ class CampusReporterTest(unittest.TestCase):
         with get_engine().connect() as connection:
             self.assertEqual(connection.execute(select(reports)).all(), [])
 
+    # Student account and session behaviour.
     def test_student_signup_login_report_and_logout(self):
         visitor = app.test_client()
         def post(path, data):
@@ -394,6 +401,7 @@ class CampusReporterTest(unittest.TestCase):
         with get_engine().connect() as connection:
             self.assertEqual(connection.execute(text('SELECT count FROM login_attempts WHERE bucket = 1')).scalar_one(), 7)
 
+    # Admin review controls what becomes a public alert.
     def test_review_publish_and_unpublish(self):
         self.submit('Private original message')
         self.assertNotIn(b'Private original message', self.client.get('/alerts').data)
@@ -495,6 +503,7 @@ class CampusReporterTest(unittest.TestCase):
     def test_cache_disabled(self):
         self.assertIn('no-store', self.client.get('/').headers['Cache-Control'])
 
+    # Limits are checked per visitor or account, never as one shared bucket.
     def test_failed_logins_are_limited_per_visitor(self):
         app.config['LOGIN_FAILURE_LIMIT'] = 2
         clock = (int(time.time()) // 900 + 1) * 900 + 100
@@ -606,6 +615,7 @@ class CampusReporterTest(unittest.TestCase):
             self.assertEqual(len(connection.execute(select(reports)).all()), 5)
             self.assertEqual(sorted(row.count for row in connection.execute(select(student_report_rate_limits))), [5, 5])
 
+    # Production verification must fail safely if Turnstile is unavailable.
     def test_turnstile_fails_closed_in_production_and_allows_local_opt_out(self):
         app.config.update(STUDENT_SIGNUP_LIMIT=20, TURNSTILE_REQUIRED=False)
         visitor = app.test_client()
